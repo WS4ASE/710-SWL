@@ -45,7 +45,8 @@
 ## 4. Schedule Databases (EiBi & ILGRadio)
 
 * **Built-in EiBi Schedule:** Ships with an embedded EiBi shortwave schedule (`eibispace.de`) and checks automatically in the background for seasonal (`A`/`B`) and mid-season updates.
-* **User-Supplied ILGRadio Support:** Open **SETTINGS ☰** and click **LOAD ILG FILE...** to select your own ILGRadio `.csv`, `.txt`, or `.dbf` file. Your linked file path is saved across sessions.
+* **Built-in ILGRadio Demo Sample:** Includes a small built-in demo file (`ilgadata-sample.csv`) with public time-signal stations and transmitter coordinates so you can test ILGRadio mode, distance, and beam heading immediately.
+* **User-Supplied ILGRadio Support:** Open **SETTINGS ☰** and click **LOAD ILG FILE...** to select your own full ILGRadio `.csv`, `.txt`, or `.dbf` file. Your linked file path is saved across sessions. For a full ILGRadio subscription, click **ABOUT 710 SWL** > **GET ILGRADIO SUBSCRIPTION**.
 * **Instant Database Switch:** Click **EIBI (BUILT-IN)** or **ILGRADIO** inside **SETTINGS ☰** — or click the **SOURCE** badge directly on the bottom status bar — to switch back and forth immediately without restarting.
 * **SOURCE Status Badge:** The bottom status bar displays `SOURCE: EIBI (...)` in blue or `SOURCE: ILGRADIO (...)` in orange so you always know which database is active.
 
