@@ -1,4 +1,4 @@
-# 710 SWL (v1.0.0)
+# 710 SWL (v1.1.0)
 
 An unofficial Windows desktop HF broadcast schedule and CAT monitor for the Yaesu FT-710 transceiver.
 
@@ -8,11 +8,14 @@ An unofficial Windows desktop HF broadcast schedule and CAT monitor for the Yaes
 **Development Assistance:** Google Gemini
 
 ## Features
-- Live CAT frequency, mode, active/standby VFO (`A/B` swap), and S-meter (`SM0;`) display
+- Authentic Yaesu FT-710 display theme with embedded slanted frequency font, live VFO-A/VFO-B readouts, `A/B` swap, and calibrated S-meter (`SM0;`)
+- Mouse-wheel per-digit tuning (`10 MHz` to `1 Hz`), direct keyboard frequency entry (`FREQ` button or press `F`), `SWL`/`HAM` band buttons, and 14 FT-710 mode buttons
+- Quick FT-710 receiver CAT controls (`ATT`, `IPO/AMP`, `NB`, `DNR`, `AGC`) synced bi-directionally with the radio
+- Live station `SEARCH`, `FULL BAND` active station browser, and persistent `★ FAVORITES` bookmarks
 - Instant toggle between built-in/auto-updated EiBi schedules and user-supplied ILGRadio files (`ilgadata.csv` / `.dbf`)
-- Automatic background seasonal and mid-season updates from EiBi (`http://www.eibispace.de/`)
+- Slide-out `SETTINGS ☰` drawer with quick `SPAN` and `UTC: LIVE / ALL HOURS` toggles on the bottom status bar
 - Great-circle distance (miles) and short-path beam heading from your Maidenhead grid square
-- Double-click any station row to tune the active VFO to AM
+- Double-click any schedule station or favorite to tune the active VFO
 
 ## Trademark & Disclaimer
 **710 SWL** is an independent, unofficial hobbyist application. **YAESU** and **FT-710** are trademarks or registered trademarks of **Yaesu Musen Co., Ltd.** This project is not affiliated with, endorsed by, or sponsored by Yaesu Musen Co., Ltd.
