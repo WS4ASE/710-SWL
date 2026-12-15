@@ -3030,8 +3030,8 @@ namespace FT710Monitor
             var dlg = new Window
             {
                 Title = $"About 710 SWL {GetAppVersionString()}",
-                Width = 545,
-                Height = 455,
+                Width = 560,
+                Height = 545,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this,
                 ResizeMode = ResizeMode.NoResize,
@@ -3053,6 +3053,7 @@ namespace FT710Monitor
             var linkBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6064F8"));
             var hyperBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#888CFF"));
             var orangeBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F88000"));
+            const string paypalDonateUrl = "https://www.paypal.com/donate/?business=23XBZKU3E26WQ&no_recurring=0&item_name=Enjoying+710+SWL?+It+is+free+to+use%E2%80%94optional+donations+help+support+future+updates.+73%21&currency_code=USD";
 
             void OpenExternalUrl(string url)
             {
@@ -3105,7 +3106,7 @@ namespace FT710Monitor
                 Foreground = Brushes.White,
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 12.5,
-                Margin = new Thickness(0, 0, 0, 12)
+                Margin = new Thickness(0, 0, 0, 10)
             });
 
             var ilgSubLink = new Hyperlink(new Run("https://www.ilgradio.com/password-order/"))
@@ -3120,12 +3121,111 @@ namespace FT710Monitor
                 Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#CCCCCC")),
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 12,
-                Margin = new Thickness(0, 0, 0, 18)
+                Margin = new Thickness(0, 0, 0, 14)
             };
             dataBlock.Inlines.Add(new Run("DATA & WARRANTY:\nShortwave schedule data is provided courtesy of EiBi (eibispace.de) with automatic seasonal/mid-season updates. A small built-in demo file in ILGRadio CSV format is included for testing. For full daily ILGRadio broadcast and utility databases, subscribe at: "));
             dataBlock.Inlines.Add(ilgSubLink);
             dataBlock.Inlines.Add(new Run("\nProvided \"AS-IS\" without warranty of any kind."));
             root.Children.Add(dataBlock);
+
+            // Conspicuous PayPal Donate Card
+            var paypalGold = new LinearGradientBrush(
+                (Color)ColorConverter.ConvertFromString("#FFD55A"),
+                (Color)ColorConverter.ConvertFromString("#F3B41B"),
+                90.0);
+            var paypalGoldHover = new LinearGradientBrush(
+                (Color)ColorConverter.ConvertFromString("#FFE07D"),
+                (Color)ColorConverter.ConvertFromString("#FFC439"),
+                90.0);
+            var paypalNavy = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#003087"));
+            var paypalBlue = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0079C1"));
+
+            var donatePanel = new StackPanel();
+            donatePanel.Children.Add(new TextBlock
+            {
+                Text = "Enjoying 710 SWL? It is free to use — optional donations help support future updates. 73!",
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFF4D4")),
+                FontSize = 12.5,
+                FontWeight = FontWeights.SemiBold,
+                TextAlignment = TextAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 10)
+            });
+
+            var donateContent = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            donateContent.Children.Add(new TextBlock
+            {
+                Text = "♥  DONATE WITH ",
+                Foreground = paypalNavy,
+                FontSize = 14.5,
+                FontWeight = FontWeights.ExtraBold,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            donateContent.Children.Add(new TextBlock
+            {
+                Text = "Pay",
+                Foreground = paypalNavy,
+                FontSize = 16,
+                FontWeight = FontWeights.ExtraBold,
+                FontStyle = FontStyles.Italic,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            donateContent.Children.Add(new TextBlock
+            {
+                Text = "Pal",
+                Foreground = paypalBlue,
+                FontSize = 16,
+                FontWeight = FontWeights.ExtraBold,
+                FontStyle = FontStyles.Italic,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+
+            var donateTemplate = new ControlTemplate(typeof(Button));
+            var borderFactory = new FrameworkElementFactory(typeof(Border));
+            borderFactory.Name = "DonateBtnBorder";
+            borderFactory.SetValue(Border.BackgroundProperty, paypalGold);
+            borderFactory.SetValue(Border.BorderBrushProperty, new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFE48F")));
+            borderFactory.SetValue(Border.BorderThicknessProperty, new Thickness(1.5));
+            borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(5));
+            borderFactory.SetValue(Border.PaddingProperty, new Thickness(16, 8, 16, 8));
+
+            var presenterFactory = new FrameworkElementFactory(typeof(ContentPresenter));
+            presenterFactory.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            presenterFactory.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            borderFactory.AppendChild(presenterFactory);
+            donateTemplate.VisualTree = borderFactory;
+
+            var hoverTrigger = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+            hoverTrigger.Setters.Add(new Setter(Border.BackgroundProperty, paypalGoldHover, "DonateBtnBorder"));
+            donateTemplate.Triggers.Add(hoverTrigger);
+
+            var donateBtn = new Button
+            {
+                Content = donateContent,
+                Template = donateTemplate,
+                Cursor = Cursors.Hand,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                ToolTip = "Support 710 SWL development via PayPal"
+            };
+            donateBtn.Click += (_, _) => OpenExternalUrl(paypalDonateUrl);
+            donatePanel.Children.Add(donateBtn);
+
+            var donateCard = new Border
+            {
+                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1D1605")),
+                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFC439")),
+                BorderThickness = new Thickness(1.5),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(12, 10, 12, 10),
+                Margin = new Thickness(0, 0, 0, 14),
+                Child = donatePanel
+            };
+            root.Children.Add(donateCard);
 
             var actionRow = new DockPanel { LastChildFill = false };
 
