@@ -735,14 +735,14 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-                                        <Button x:Name="BrowseIlgBtn" Grid.Column="0" Content="LOAD ILG FILE..."
-                                                ToolTip="Browse for a user-supplied ILGRadio (.csv, .txt, or .dbf) schedule file"
-                                                Style="{StaticResource FtSoftKeyButton}" Padding="8,6" FontSize="12" Margin="0,0,4,0"
-                                                Click="LoadFileBtn_Click"/>
-                                        <Button x:Name="UpdateEibiBtn" Grid.Column="1" Content="UPDATE EIBI"
+                                        <Button x:Name="UpdateEibiBtn" Grid.Column="0" Content="UPDATE EIBI"
                                                 ToolTip="Check eibispace.de for latest seasonal/weekly EiBi schedule update"
-                                                Style="{StaticResource FtSoftKeyButton}" Padding="8,6" FontSize="12" Margin="4,0,0,0"
+                                                Style="{StaticResource FtSoftKeyButton}" Padding="8,6" FontSize="12" Margin="0,0,4,0"
                                                 Click="UpdateEibiBtn_Click"/>
+                                        <Button x:Name="BrowseIlgBtn" Grid.Column="1" Content="LOAD ILG FILE..."
+                                                ToolTip="Browse for a user-supplied ILGRadio (.csv, .txt, or .dbf) schedule file"
+                                                Style="{StaticResource FtSoftKeyButton}" Padding="8,6" FontSize="12" Margin="4,0,0,0"
+                                                Click="LoadFileBtn_Click"/>
                                     </Grid>
                                 </StackPanel>
                             </Border>
