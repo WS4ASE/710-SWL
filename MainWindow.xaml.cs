@@ -36,6 +36,7 @@ namespace FT710Monitor
         public DateTimeOffset? LastEibiModifiedUtc { get; set; }
         public string CustomSchedulePath { get; set; } = "";
         public string ActiveScheduleMode { get; set; } = "EIBI";
+        public string BandBank { get; set; } = "SWL";
     }
 
     public class ScheduleEntry
@@ -62,6 +63,18 @@ namespace FT710Monitor
 
     public partial class MainWindow : Window
     {
+        private const long MinFreqHz = 30_000;       // 30 kHz (FT-710 minimum RX)
+        private const long MaxFreqHz = 75_000_000;   // 75 MHz (FT-710 maximum RX)
+
+        private static readonly SolidColorBrush ActiveKeyBg = new((Color)ColorConverter.ConvertFromString("#5865F2"));
+        private static readonly SolidColorBrush ActiveKeyBorder = new((Color)ColorConverter.ConvertFromString("#7983F5"));
+        private static readonly SolidColorBrush InactiveKeyBg = new((Color)ColorConverter.ConvertFromString("#181818"));
+        private static readonly SolidColorBrush InactiveKeyBorder = new((Color)ColorConverter.ConvertFromString("#363636"));
+        private static readonly SolidColorBrush InactiveKeyFg = new((Color)ColorConverter.ConvertFromString("#E0E0E0"));
+        private static readonly SolidColorBrush AmberBankBg = new((Color)ColorConverter.ConvertFromString("#2B1D00"));
+        private static readonly SolidColorBrush AmberBankBorder = new((Color)ColorConverter.ConvertFromString("#E69900"));
+        private static readonly SolidColorBrush LeadingZeroBrush = new((Color)ColorConverter.ConvertFromString("#2E2E2E"));
+
         private double _homeLatDeg = 38.50;
         private double _homeLonDeg = -77.00;
         private string _homeGrid = "FM18";
@@ -77,6 +90,7 @@ namespace FT710Monitor
         private string _modeB = "USB";
         private bool _isVfoBActive = false;
         private double _currentFreqKhz = 14074.0;
+        private DateTime _suppressPollUntilUtc = DateTime.MinValue;
 
         private bool _isInitializing = true;
         private string _savedComPort = "";
@@ -85,6 +99,7 @@ namespace FT710Monitor
         private bool _usingExeFolderOverride = false;
         private string _customSchedulePath = "";
         private string _activeScheduleMode = "EIBI";
+        private string _activeBandBank = "SWL";
         private bool _isSwitchingSource = false;
 
         private static readonly HttpClient SharedHttpClient = new()
@@ -119,7 +134,9 @@ namespace FT710Monitor
 
             RefreshComPorts();
             LoadSettings();
+            ApplyBandBank(_activeBandBank, saveToDisk: false);
             ApplyGridSquare(GridSquareBox.Text, saveToDisk: false, refreshTable: false);
+            RefreshVfoDisplay();
             _isInitializing = false;
 
             LoadDefaultSchedule();
@@ -380,7 +397,7 @@ namespace FT710Monitor
 
                 string latDir = lat >= 0 ? "N" : "S";
                 string lonDir = lon >= 0 ? "E" : "W";
-                QthHeaderText.Text = $"QTH: {normalized} ({Math.Abs(lat):F2}°{latDir}, {Math.Abs(lon):F2}°{lonDir})  //  CLICK ROW FOR REMARKS  //  DOUBLE-CLICK TO TUNE";
+                QthHeaderText.Text = $"QTH: {normalized} ({Math.Abs(lat):F2}°{latDir}, {Math.Abs(lon):F2}°{lonDir})  //  SCROLL FREQ DIGITS TO TUNE  //  DOUBLE-CLICK ROW TO TUNE";
 
                 RecalculateAllPaths();
                 if (saveToDisk) SaveSettings();
@@ -511,6 +528,7 @@ namespace FT710Monitor
                 _lastEibiModifiedUtc = settings.LastEibiModifiedUtc;
                 _customSchedulePath = settings.CustomSchedulePath ?? "";
                 _activeScheduleMode = string.IsNullOrWhiteSpace(settings.ActiveScheduleMode) ? "EIBI" : settings.ActiveScheduleMode;
+                _activeBandBank = string.Equals(settings.BandBank, "HAM", StringComparison.OrdinalIgnoreCase) ? "HAM" : "SWL";
 
                 if (!string.IsNullOrWhiteSpace(settings.ComPort) && PortCombo.Items.Contains(settings.ComPort))
                 {
@@ -576,7 +594,8 @@ namespace FT710Monitor
                     LastEibiSeason = _lastEibiSeason,
                     LastEibiModifiedUtc = _lastEibiModifiedUtc,
                     CustomSchedulePath = _customSchedulePath,
-                    ActiveScheduleMode = _activeScheduleMode
+                    ActiveScheduleMode = _activeScheduleMode,
+                    BandBank = _activeBandBank
                 };
 
                 Directory.CreateDirectory(AppDataDir);
@@ -969,13 +988,256 @@ namespace FT710Monitor
                 _pollTimer.Start();
 
                 string activeName = _isVfoBActive ? "VFO-B" : "VFO-A";
-                StatusText.Text = $"Active tuner switched to {activeName} ({FreqMainText.Text}{FreqSubText.Text} MHz).";
+                long activeHz = _isVfoBActive ? _freqBHz : _freqAHz;
+                StatusText.Text = $"Active tuner switched to {activeName} ({FormatFt710Frequency(activeHz)} MHz).";
             }
             catch (Exception ex)
             {
                 _pollTimer.Start();
                 StatusText.Text = $"VFO switch failed: {ex.Message}";
             }
+        }
+
+        private void FreqDigit_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (sender is not FrameworkElement el ||
+                !long.TryParse(el.Tag?.ToString(), out long stepHz))
+            {
+                return;
+            }
+
+            e.Handled = true;
+
+            int steps = e.Delta / Mouse.MouseWheelDeltaForOneLine;
+            if (steps == 0 && e.Delta != 0)
+                steps = Math.Sign(e.Delta);
+            if (steps == 0)
+                return;
+
+            long activeHz = _isVfoBActive ? _freqBHz : _freqAHz;
+            long newFreqHz = Math.Clamp(activeHz + (steps * stepHz), MinFreqHz, MaxFreqHz);
+            if (newFreqHz == activeHz)
+                return;
+
+            if (_isVfoBActive)
+                _freqBHz = newFreqHz;
+            else
+                _freqAHz = newFreqHz;
+
+            string vfoLabel = _isVfoBActive ? "VFO-B" : "VFO-A";
+            string stepLabel = FormatStepLabel(stepHz);
+
+            if (_serialPort != null && _serialPort.IsOpen)
+            {
+                try
+                {
+                    _suppressPollUntilUtc = DateTime.UtcNow.AddMilliseconds(350);
+                    string catCommand = _isVfoBActive
+                        ? $"FB{newFreqHz:D9};"
+                        : $"FA{newFreqHz:D9};";
+                    _serialPort.DiscardInBuffer();
+                    _serialPort.Write(catCommand);
+                    StatusText.Text = $"Tuned {vfoLabel} to {FormatFt710Frequency(newFreqHz)} MHz ({stepLabel} step).";
+                }
+                catch (Exception ex)
+                {
+                    StatusText.Text = $"Frequency tune failed: {ex.Message}";
+                }
+            }
+            else
+            {
+                StatusText.Text = $"Preview {vfoLabel}: {FormatFt710Frequency(newFreqHz)} MHz ({stepLabel} step) — connect CAT to tune FT-710.";
+            }
+
+            RefreshVfoDisplay();
+        }
+
+        private static string FormatStepLabel(long stepHz) => stepHz switch
+        {
+            >= 1_000_000 => $"{stepHz / 1_000_000} MHz",
+            >= 1_000 => $"{stepHz / 1_000} kHz",
+            _ => $"{stepHz} Hz"
+        };
+
+        private void BandBankSwlBtn_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyBandBank("SWL", saveToDisk: true);
+        }
+
+        private void BandBankHamBtn_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyBandBank("HAM", saveToDisk: true);
+        }
+
+        private void ApplyBandBank(string bank, bool saveToDisk)
+        {
+            bool isHam = string.Equals(bank, "HAM", StringComparison.OrdinalIgnoreCase);
+            _activeBandBank = isHam ? "HAM" : "SWL";
+
+            if (SwlBandsPanel != null && HamBandsPanel != null)
+            {
+                SwlBandsPanel.Visibility = isHam ? Visibility.Collapsed : Visibility.Visible;
+                HamBandsPanel.Visibility = isHam ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            if (BandBankSwlBtn != null && BandBankHamBtn != null)
+            {
+                BandBankSwlBtn.Background = isHam ? InactiveKeyBg : AmberBankBg;
+                BandBankSwlBtn.BorderBrush = isHam ? InactiveKeyBorder : AmberBankBorder;
+                BandBankSwlBtn.Foreground = isHam ? InactiveKeyFg : Brushes.White;
+
+                BandBankHamBtn.Background = isHam ? AmberBankBg : InactiveKeyBg;
+                BandBankHamBtn.BorderBrush = isHam ? AmberBankBorder : InactiveKeyBorder;
+                BandBankHamBtn.Foreground = isHam ? Brushes.White : InactiveKeyFg;
+            }
+
+            UpdateBandButtonHighlights();
+            if (saveToDisk) SaveSettings();
+        }
+
+        private void BandBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button btn || btn.Tag is not string tag)
+                return;
+
+            string[] parts = tag.Split('|');
+            if (parts.Length < 5)
+                return;
+
+            string bankType = parts[0];
+            string vfoLabel = _isVfoBActive ? "VFO-B" : "VFO-A";
+
+            if (bankType == "SWL")
+            {
+                if (!long.TryParse(parts[1], out long freqHz))
+                    return;
+
+                string bandLabel = parts[4];
+
+                if (_isVfoBActive)
+                {
+                    _freqBHz = freqHz;
+                    _modeB = "AM";
+                }
+                else
+                {
+                    _freqAHz = freqHz;
+                    _modeA = "AM";
+                }
+
+                if (_serialPort != null && _serialPort.IsOpen)
+                {
+                    try
+                    {
+                        _suppressPollUntilUtc = DateTime.UtcNow.AddMilliseconds(350);
+                        string catCommand = _isVfoBActive
+                            ? $"FB{freqHz:D9};MD15;"
+                            : $"FA{freqHz:D9};MD05;";
+                        _serialPort.DiscardInBuffer();
+                        _serialPort.Write(catCommand);
+                        StatusText.Text = $"Switched {vfoLabel} to {bandLabel} SWL band ({FormatFt710Frequency(freqHz)} MHz AM).";
+                    }
+                    catch (Exception ex)
+                    {
+                        StatusText.Text = $"Band change failed: {ex.Message}";
+                    }
+                }
+                else
+                {
+                    StatusText.Text = $"Preview {bandLabel} SWL band ({FormatFt710Frequency(freqHz)} MHz AM) — connect CAT to tune FT-710.";
+                }
+
+                RefreshVfoDisplay();
+            }
+            else if (bankType == "HAM" && parts.Length >= 7)
+            {
+                string bsCode = parts[1];
+                if (!long.TryParse(parts[2], out long fallbackHz))
+                    return;
+
+                string bandLabel = parts[5];
+                string fallbackMode = parts[6];
+
+                if (_serialPort != null && _serialPort.IsOpen)
+                {
+                    try
+                    {
+                        _pollTimer.Stop();
+                        _serialPort.DiscardInBuffer();
+                        _serialPort.Write($"BS{bsCode};");
+                        System.Threading.Thread.Sleep(55);
+                        ReadRadioState();
+                        _pollTimer.Start();
+
+                        long activeHz = _isVfoBActive ? _freqBHz : _freqAHz;
+                        StatusText.Text = $"Switched FT-710 to {bandLabel} band ({FormatFt710Frequency(activeHz)} MHz).";
+                    }
+                    catch (Exception ex)
+                    {
+                        _pollTimer.Start();
+                        StatusText.Text = $"Band change failed: {ex.Message}";
+                    }
+                }
+                else
+                {
+                    if (_isVfoBActive)
+                    {
+                        _freqBHz = fallbackHz;
+                        _modeB = fallbackMode;
+                    }
+                    else
+                    {
+                        _freqAHz = fallbackHz;
+                        _modeA = fallbackMode;
+                    }
+
+                    RefreshVfoDisplay();
+                    StatusText.Text = $"Preview {bandLabel} band ({FormatFt710Frequency(fallbackHz)} MHz {fallbackMode}) — connect CAT to switch FT-710 band.";
+                }
+            }
+        }
+
+        private void ModeBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button btn || btn.Tag is not string tag)
+                return;
+
+            string[] parts = tag.Split('|');
+            if (parts.Length < 2 || string.IsNullOrEmpty(parts[0]))
+                return;
+
+            char modeCode = parts[0][0];
+            string modeName = parts[1];
+            string vfoLabel = _isVfoBActive ? "VFO-B" : "VFO-A";
+
+            if (_isVfoBActive)
+                _modeB = modeName;
+            else
+                _modeA = modeName;
+
+            if (_serialPort != null && _serialPort.IsOpen)
+            {
+                try
+                {
+                    _suppressPollUntilUtc = DateTime.UtcNow.AddMilliseconds(350);
+                    string catCommand = _isVfoBActive
+                        ? $"MD1{modeCode};"
+                        : $"MD0{modeCode};";
+                    _serialPort.DiscardInBuffer();
+                    _serialPort.Write(catCommand);
+                    StatusText.Text = $"Set {vfoLabel} mode to {modeName}.";
+                }
+                catch (Exception ex)
+                {
+                    StatusText.Text = $"Mode change failed: {ex.Message}";
+                }
+            }
+            else
+            {
+                StatusText.Text = $"Preview {vfoLabel} mode: {modeName} — connect CAT to change FT-710 mode.";
+            }
+
+            RefreshVfoDisplay();
         }
 
         private void StationsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1041,6 +1303,7 @@ namespace FT710Monitor
         private void PollRadio_Tick(object? sender, EventArgs e)
         {
             if (_serialPort == null || !_serialPort.IsOpen) return;
+            if (DateTime.UtcNow < _suppressPollUntilUtc) return;
 
             try
             {
@@ -1123,15 +1386,22 @@ namespace FT710Monitor
 
         private void RefreshVfoDisplay()
         {
-            long activeHz = _isVfoBActive ? _freqBHz : _freqAHz;
+            long activeHz = Math.Clamp(_isVfoBActive ? _freqBHz : _freqAHz, 0, 99_999_999);
             long standbyHz = _isVfoBActive ? _freqAHz : _freqBHz;
 
-            long mhz = activeHz / 1_000_000;
-            long khz = (activeHz % 1_000_000) / 1_000;
-            long hz = activeHz % 1_000;
+            string digits = activeHz.ToString("D8", CultureInfo.InvariantCulture);
+            Digit10MHz.Text = digits[0].ToString();
+            Digit1MHz.Text = digits[1].ToString();
+            Digit100kHz.Text = digits[2].ToString();
+            Digit10kHz.Text = digits[3].ToString();
+            Digit1kHz.Text = digits[4].ToString();
+            Digit100Hz.Text = digits[5].ToString();
+            Digit10Hz.Text = digits[6].ToString();
+            Digit1Hz.Text = digits[7].ToString();
 
-            FreqMainText.Text = $"{mhz}.{khz:D3}";
-            FreqSubText.Text = $".{hz:D3}";
+            Digit10MHz.Foreground = activeHz < 10_000_000 ? LeadingZeroBrush : Brushes.White;
+            Digit1MHz.Foreground = activeHz < 1_000_000 ? LeadingZeroBrush : Brushes.White;
+
             VfoBFreqText.Text = FormatFt710Frequency(standbyHz);
 
             ActiveVfoTagText.Text = _isVfoBActive ? "VFO-B" : "VFO-A";
@@ -1149,12 +1419,86 @@ namespace FT710Monitor
             VfoALabelText.Foreground = _isVfoBActive ? Brushes.Gray : Brushes.White;
             VfoBLabelText.Foreground = _isVfoBActive ? Brushes.White : Brushes.Gray;
 
+            UpdateModeButtonHighlights();
+            UpdateBandButtonHighlights();
+
             double newKhz = activeHz / 1000.0;
             if (Math.Abs(newKhz - _currentFreqKhz) >= 0.05)
             {
                 _currentFreqKhz = newKhz;
                 UpdateFilteredList();
             }
+        }
+
+        private void UpdateModeButtonHighlights()
+        {
+            if (ModeButtonsPanel == null) return;
+            string activeMode = _isVfoBActive ? _modeB : _modeA;
+
+            foreach (UIElement child in ModeButtonsPanel.Children)
+            {
+                if (child is not Button btn || btn.Tag is not string tag) continue;
+                string[] parts = tag.Split('|');
+                bool isActive = parts.Length >= 2 &&
+                                string.Equals(parts[1], activeMode, StringComparison.OrdinalIgnoreCase);
+                ApplyKeyHighlight(btn, isActive);
+            }
+        }
+
+        private void UpdateBandButtonHighlights()
+        {
+            long activeHz = _isVfoBActive ? _freqBHz : _freqAHz;
+
+            if (SwlBandsPanel != null)
+            {
+                foreach (UIElement child in SwlBandsPanel.Children)
+                {
+                    if (child is not Button btn || btn.Tag is not string tag) continue;
+                    string[] parts = tag.Split('|');
+                    bool isActive = parts.Length >= 4 &&
+                                    long.TryParse(parts[2], out long minHz) &&
+                                    long.TryParse(parts[3], out long maxHz) &&
+                                    activeHz >= minHz && activeHz <= maxHz;
+                    ApplyKeyHighlight(btn, isActive);
+                }
+            }
+
+            if (HamBandsPanel != null)
+            {
+                bool matchedAnyHamBand = false;
+                Button? genBtn = null;
+
+                foreach (UIElement child in HamBandsPanel.Children)
+                {
+                    if (child is not Button btn || btn.Tag is not string tag) continue;
+                    string[] parts = tag.Split('|');
+                    if (parts.Length < 6) continue;
+
+                    if (parts[5] == "GEN")
+                    {
+                        genBtn = btn;
+                        continue;
+                    }
+
+                    bool isActive = long.TryParse(parts[3], out long minHz) &&
+                                    long.TryParse(parts[4], out long maxHz) &&
+                                    activeHz >= minHz && activeHz <= maxHz;
+                    if (isActive) matchedAnyHamBand = true;
+                    ApplyKeyHighlight(btn, isActive);
+                }
+
+                if (genBtn != null)
+                {
+                    ApplyKeyHighlight(genBtn, !matchedAnyHamBand);
+                }
+            }
+        }
+
+        private static void ApplyKeyHighlight(Button btn, bool isActive)
+        {
+            btn.Background = isActive ? ActiveKeyBg : InactiveKeyBg;
+            btn.BorderBrush = isActive ? ActiveKeyBorder : InactiveKeyBorder;
+            btn.Foreground = isActive ? Brushes.White : InactiveKeyFg;
         }
 
         private static string FormatFt710Frequency(long freqHz)
@@ -1181,6 +1525,7 @@ namespace FT710Monitor
             'C' => "DATA-U",
             'D' => "AM-N",
             'E' => "PSK",
+            'F' => "DATA-FM-N",
             _ => "MODE"
         };
 

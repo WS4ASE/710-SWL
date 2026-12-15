@@ -16,6 +16,9 @@
 ## 2. Front-Panel Controls & Telemetry
 
 * **VFO-A / VFO-B Readouts:** Displays the live frequency and operating mode (`AM`, `USB`, `LSB`, `CW-U`, `CW-L`, `FM`, `DATA-U`, etc.) for both VFOs. The active VFO is highlighted.
+* **Mouse-Wheel Frequency Tuning:** Hover your mouse over any digit in the active VFO frequency readout (`10 MHz` down to `1 Hz`) and move the scroll wheel up or down to tune the FT-710 in that digit's step size.
+* **Band Buttons (`SWL` / `HAM`):** Switch between Shortwave Broadcast (`MW`, `120m`–`11m`) and FT-710 Amateur (`160m`–`6m`, `GEN`) band buttons. SWL buttons tune the active VFO to the band in `AM`; HAM buttons send the FT-710 `BS` band-select command.
+* **Mode Buttons:** Click any FT-710 operating mode button (`AM`, `AM-N`, `LSB`, `USB`, `CW-U`, `CW-L`, `FM`, `FM-N`, `DATA-U`, `DATA-L`, `RTTY-L`, `RTTY-U`, `DATA-FM`, `PSK`) to change the active VFO's mode immediately.
 * **A/B SWAP:** Swaps `VFO-A` and `VFO-B` directly on the transceiver using the Yaesu `SV;` CAT command.
 * **Live S-Meter Gauge:** Shows real-time signal strength calibrated from `S1` to `S9 +60 dB` (`SM0;` CAT polling).
 * **UTC Clock:** Displays live Coordinated Universal Time (`UTC`) used to match active broadcast transmissions.
