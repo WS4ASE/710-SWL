@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="freq-b26.txt" />
+    <Resource Include="Fonts\RussoOne-Regular.ttf" />
   </ItemGroup>
 
 </Project>

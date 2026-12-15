@@ -66,14 +66,15 @@ namespace FT710Monitor
         private const long MinFreqHz = 30_000;       // 30 kHz (FT-710 minimum RX)
         private const long MaxFreqHz = 75_000_000;   // 75 MHz (FT-710 maximum RX)
 
-        private static readonly SolidColorBrush ActiveKeyBg = new((Color)ColorConverter.ConvertFromString("#5865F2"));
-        private static readonly SolidColorBrush ActiveKeyBorder = new((Color)ColorConverter.ConvertFromString("#7983F5"));
-        private static readonly SolidColorBrush InactiveKeyBg = new((Color)ColorConverter.ConvertFromString("#181818"));
-        private static readonly SolidColorBrush InactiveKeyBorder = new((Color)ColorConverter.ConvertFromString("#363636"));
-        private static readonly SolidColorBrush InactiveKeyFg = new((Color)ColorConverter.ConvertFromString("#E0E0E0"));
-        private static readonly SolidColorBrush AmberBankBg = new((Color)ColorConverter.ConvertFromString("#2B1D00"));
-        private static readonly SolidColorBrush AmberBankBorder = new((Color)ColorConverter.ConvertFromString("#E69900"));
-        private static readonly SolidColorBrush LeadingZeroBrush = new((Color)ColorConverter.ConvertFromString("#2E2E2E"));
+        private static readonly SolidColorBrush ActiveKeyBg = new((Color)ColorConverter.ConvertFromString("#6064F8"));
+        private static readonly SolidColorBrush ActiveKeyBorder = new((Color)ColorConverter.ConvertFromString("#888CFF"));
+        private static readonly SolidColorBrush InactiveKeyBg = new((Color)ColorConverter.ConvertFromString("#1B1814"));
+        private static readonly SolidColorBrush InactiveKeyBorder = new((Color)ColorConverter.ConvertFromString("#3E3E3E"));
+        private static readonly SolidColorBrush InactiveKeyFg = new((Color)ColorConverter.ConvertFromString("#E4E4E4"));
+        private static readonly SolidColorBrush AmberBankBg = new((Color)ColorConverter.ConvertFromString("#2B1600"));
+        private static readonly SolidColorBrush AmberBankBorder = new((Color)ColorConverter.ConvertFromString("#F88000"));
+        private static readonly SolidColorBrush LeadingZeroBrush = new((Color)ColorConverter.ConvertFromString("#262626"));
+        private static readonly SolidColorBrush Ft710WhiteFg = new((Color)ColorConverter.ConvertFromString("#F8FCF8"));
 
         private double _homeLatDeg = 38.50;
         private double _homeLonDeg = -77.00;
@@ -189,15 +190,15 @@ namespace FT710Monitor
 
             if (isIlg)
             {
-                DbSourceText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E69900"));
-                DbSourceBorder.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E69900"));
-                DbSourceBorder.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#241900"));
+                DbSourceText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F88000"));
+                DbSourceBorder.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F88000"));
+                DbSourceBorder.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#261400"));
             }
             else
             {
-                DbSourceText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5865F2"));
-                DbSourceBorder.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5865F2"));
-                DbSourceBorder.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#141836"));
+                DbSourceText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6064F8"));
+                DbSourceBorder.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6064F8"));
+                DbSourceBorder.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#121438"));
             }
         }
 
@@ -392,8 +393,8 @@ namespace FT710Monitor
                 _homeLonDeg = lon;
                 _homeGrid = normalized;
 
-                GridSquareBox.Foreground = Brushes.White;
-                GridSquareBox.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5865F2"));
+                GridSquareBox.Foreground = Ft710WhiteFg;
+                GridSquareBox.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6064F8"));
 
                 string latDir = lat >= 0 ? "N" : "S";
                 string lonDir = lon >= 0 ? "E" : "W";
@@ -409,8 +410,8 @@ namespace FT710Monitor
             }
             else
             {
-                GridSquareBox.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E69900"));
-                GridSquareBox.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF2A1A"));
+                GridSquareBox.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F88000"));
+                GridSquareBox.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F81818"));
             }
         }
 
@@ -937,8 +938,8 @@ namespace FT710Monitor
                 SaveSettings();
 
                 ConnectBtn.Content = "DISCONNECT";
-                ConnectBtn.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF2A1A"));
-                CatLed.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF2A1A"));
+                ConnectBtn.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F81818"));
+                CatLed.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F81818"));
                 CatBadgeText.Text = $"CAT ONLINE ({portName} @ {baud})";
 
                 string prefix = isAutoConnect ? "Auto-connected" : "Connected";
@@ -1082,13 +1083,15 @@ namespace FT710Monitor
 
             if (BandBankSwlBtn != null && BandBankHamBtn != null)
             {
-                BandBankSwlBtn.Background = isHam ? InactiveKeyBg : AmberBankBg;
-                BandBankSwlBtn.BorderBrush = isHam ? InactiveKeyBorder : AmberBankBorder;
-                BandBankSwlBtn.Foreground = isHam ? InactiveKeyFg : Brushes.White;
+                Brush inactiveBg = TryFindResource("Ft710SoftKeyBrush") as Brush ?? InactiveKeyBg;
 
-                BandBankHamBtn.Background = isHam ? AmberBankBg : InactiveKeyBg;
+                BandBankSwlBtn.Background = isHam ? inactiveBg : AmberBankBg;
+                BandBankSwlBtn.BorderBrush = isHam ? InactiveKeyBorder : AmberBankBorder;
+                BandBankSwlBtn.Foreground = isHam ? InactiveKeyFg : Ft710WhiteFg;
+
+                BandBankHamBtn.Background = isHam ? AmberBankBg : inactiveBg;
                 BandBankHamBtn.BorderBrush = isHam ? AmberBankBorder : InactiveKeyBorder;
-                BandBankHamBtn.Foreground = isHam ? Brushes.White : InactiveKeyFg;
+                BandBankHamBtn.Foreground = isHam ? Ft710WhiteFg : InactiveKeyFg;
             }
 
             UpdateBandButtonHighlights();
@@ -1372,13 +1375,13 @@ namespace FT710Monitor
             {
                 int sUnit = (int)Math.Round((clamped / 130.0) * 9.0);
                 sLabel = $"S{sUnit}";
-                SMeterDigitalText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E69900"));
+                SMeterDigitalText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F88000"));
             }
             else
             {
                 int overDb = (int)Math.Round(((clamped - 130.0) / 125.0) * 60.0);
                 sLabel = $"S9+{overDb}";
-                SMeterDigitalText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5865F2"));
+                SMeterDigitalText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6064F8"));
             }
 
             SMeterDigitalText.Text = sLabel;
@@ -1399,8 +1402,8 @@ namespace FT710Monitor
             Digit10Hz.Text = digits[6].ToString();
             Digit1Hz.Text = digits[7].ToString();
 
-            Digit10MHz.Foreground = activeHz < 10_000_000 ? LeadingZeroBrush : Brushes.White;
-            Digit1MHz.Foreground = activeHz < 1_000_000 ? LeadingZeroBrush : Brushes.White;
+            Digit10MHz.Foreground = activeHz < 10_000_000 ? LeadingZeroBrush : Ft710WhiteFg;
+            Digit1MHz.Foreground = activeHz < 1_000_000 ? LeadingZeroBrush : Ft710WhiteFg;
 
             VfoBFreqText.Text = FormatFt710Frequency(standbyHz);
 
@@ -1411,13 +1414,14 @@ namespace FT710Monitor
             ModeBadgeText.Text = _isVfoBActive ? _modeB : _modeA;
             VfoBModeText.Text = _isVfoBActive ? _modeA : _modeB;
 
-            var activeBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5865F2"));
-            var dimBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#262B66"));
+            Brush activeBrush = TryFindResource("Ft710BlueBadgeBrush") as Brush ?? ActiveKeyBg;
+            Brush dimBrush = TryFindResource("Ft710BlueDimBrush") as Brush ?? new SolidColorBrush((Color)ColorConverter.ConvertFromString("#323696"));
+            Brush standbyGray = TryFindResource("Ft710StandbyGrayBrush") as Brush ?? Brushes.Gray;
 
             VfoAModeBorder.Background = _isVfoBActive ? dimBrush : activeBrush;
             VfoBModeBorder.Background = _isVfoBActive ? activeBrush : dimBrush;
-            VfoALabelText.Foreground = _isVfoBActive ? Brushes.Gray : Brushes.White;
-            VfoBLabelText.Foreground = _isVfoBActive ? Brushes.White : Brushes.Gray;
+            VfoALabelText.Foreground = _isVfoBActive ? standbyGray : Ft710WhiteFg;
+            VfoBLabelText.Foreground = _isVfoBActive ? Ft710WhiteFg : standbyGray;
 
             UpdateModeButtonHighlights();
             UpdateBandButtonHighlights();
@@ -1494,11 +1498,14 @@ namespace FT710Monitor
             }
         }
 
-        private static void ApplyKeyHighlight(Button btn, bool isActive)
+        private void ApplyKeyHighlight(Button btn, bool isActive)
         {
-            btn.Background = isActive ? ActiveKeyBg : InactiveKeyBg;
+            Brush activeBg = TryFindResource("Ft710BlueBadgeBrush") as Brush ?? ActiveKeyBg;
+            Brush inactiveBg = TryFindResource("Ft710SoftKeyBrush") as Brush ?? InactiveKeyBg;
+
+            btn.Background = isActive ? activeBg : inactiveBg;
             btn.BorderBrush = isActive ? ActiveKeyBorder : InactiveKeyBorder;
-            btn.Foreground = isActive ? Brushes.White : InactiveKeyFg;
+            btn.Foreground = isActive ? Ft710WhiteFg : InactiveKeyFg;
         }
 
         private static string FormatFt710Frequency(long freqHz)
@@ -2049,14 +2056,14 @@ namespace FT710Monitor
             root.Children.Add(new TextBlock
             {
                 Text = $"710 SWL {GetAppVersionString()} // HF Broadcast Schedule & CAT Monitor",
-                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E69900")),
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F88000")),
                 FontSize = 16,
                 FontWeight = FontWeights.Bold,
                 Margin = new Thickness(0, 0, 0, 6)
             });
 
-            var linkBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5865F2"));
-            var hyperBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#7983F5"));
+            var linkBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6064F8"));
+            var hyperBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#888CFF"));
 
             void OpenUri(object _, System.Windows.Navigation.RequestNavigateEventArgs args)
             {
