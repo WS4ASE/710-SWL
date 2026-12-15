@@ -17,7 +17,11 @@ $version = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select
 if (-not $version) { $version = "1.0.0" }
 
 $suffix = if ($SelfContained) { "win-x64-standalone" } else { "win-x64" }
-$scFlag = if ($SelfContained) { "true" } else { "false" }
+$scArgs = if ($SelfContained) {
+    @("--self-contained", "-p:SelfContained=true")
+} else {
+    @("--no-self-contained", "-p:SelfContained=false")
+}
 
 Write-Host "=== Building 710 SWL v$version ($suffix) ===" -ForegroundColor Cyan
 
@@ -29,12 +33,13 @@ Get-Process -Name "710SWL" -ErrorAction SilentlyContinue | ForEach-Object {
 Start-Sleep -Milliseconds 300
 
 # 3. Publish single-file Release executable
-dotnet publish "FT710Monitor.csproj" -c Release -r win-x64 --self-contained $scFlag -p:PublishSingleFile=true
+$publishDir = Join-Path $PSScriptRoot "bin\Release\net8.0-windows\win-x64\publish"
+if (Test-Path $publishDir) { Remove-Item -Path $publishDir -Recurse -Force }
+
+dotnet publish "FT710Monitor.csproj" -c Release -r win-x64 @scArgs -p:PublishSingleFile=true
 if ($LASTEXITCODE -ne 0) {
     throw "dotnet publish failed with exit code $LASTEXITCODE"
 }
-
-$publishDir = Join-Path $PSScriptRoot "bin\Release\net8.0-windows\win-x64\publish"
 $exePath = Join-Path $publishDir "710SWL.exe"
 if (-not (Test-Path $exePath)) {
     throw "Expected executable not found at $exePath"
