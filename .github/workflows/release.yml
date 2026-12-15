@@ -1,0 +1,213 @@
+name: Release 710 SWL
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (leave blank to use v<Version> from FT710Monitor.csproj)'
+        required: false
+        default: ''
+        type: string
+      draft:
+        description: 'Create as a draft release'
+        required: false
+        default: false
+        type: boolean
+      prerelease:
+        description: 'Mark as a pre-release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build Windows x64 & Publish Release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Resolve version and validate tag
+        id: meta
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          [xml]$csproj = Get-Content -Path "FT710Monitor.csproj"
+          $version = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
+          if (-not $version) {
+            throw "Could not read <Version> from FT710Monitor.csproj"
+          }
+
+          $expectedTag = "v$version"
+          if ($env:EVENT_NAME -eq "push") {
+            $tag = $env:REF_NAME
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:INPUT_TAG)) {
+            $tag = $env:INPUT_TAG.Trim()
+          } else {
+            $tag = $expectedTag
+          }
+
+          if ($tag -ne $expectedTag) {
+            throw "Release tag '$tag' does not match FT710Monitor.csproj <Version> '$version' (expected '$expectedTag')."
+          }
+
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Resolved release version: $version (tag: $tag)"
+
+      - name: Build release package via build.ps1
+        shell: pwsh
+        run: |
+          .\build.ps1
+
+      - name: Verify release archive and SHA-256 checksum
+        id: verify
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $zipName = "710SWL-v$($env:VERSION)-win-x64.zip"
+          $zipPath = Join-Path "dist" $zipName
+          $shaPath = "$zipPath.sha256"
+
+          if (-not (Test-Path $zipPath)) {
+            throw "Expected release archive not found: $zipPath"
+          }
+          if (-not (Test-Path $shaPath)) {
+            throw "Expected SHA-256 file not found: $shaPath"
+          }
+
+          $actualHash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash
+          $recordedLine = (Get-Content -Path $shaPath -Raw).Trim()
+          $expectedLine = "$actualHash  $zipName"
+          if ($recordedLine -ne $expectedLine) {
+            throw "SHA-256 mismatch! Expected '$expectedLine', got '$recordedLine'"
+          }
+
+          $sizeBytes = (Get-Item $zipPath).Length
+          Write-Host "Verified $zipName ($sizeBytes bytes), SHA-256: $actualHash"
+
+          "zip_path=$zipPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "sha_path=$shaPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zip_name=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "sha256=$actualHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Generate release notes from CHANGELOG.md
+        id: notes
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          ZIP_NAME: ${{ steps.verify.outputs.zip_name }}
+          SHA256: ${{ steps.verify.outputs.sha256 }}
+          REPO: ${{ github.repository }}
+        run: |
+          $notesFile = Join-Path $env:RUNNER_TEMP "release-notes.md"
+          $changelogLines = Get-Content -Path "CHANGELOG.md"
+          $pattern = "^## \[$([regex]::Escape($env:VERSION))\]"
+
+          $inSection = $false
+          $sectionLines = [System.Collections.Generic.List[string]]::new()
+          foreach ($line in $changelogLines) {
+            if ($line -match $pattern) {
+              $inSection = $true
+              $sectionLines.Add($line)
+              continue
+            }
+            if ($inSection -and $line -match "^## \[") {
+              break
+            }
+            if ($inSection) {
+              $sectionLines.Add($line)
+            }
+          }
+
+          if ($sectionLines.Count -gt 0) {
+            $body = ($sectionLines -join "`n").Trim()
+          } else {
+            $body = "## 710 SWL $($env:TAG)"
+          }
+
+          # Find previous v* tag for Full Changelog comparison link
+          $prevTag = (git tag -l "v*" --sort=-v:refname | Where-Object { $_ -ne $env:TAG } | Select-Object -First 1)
+          $footer = @(
+            ""
+            "### Package Contents"
+            "- ``$($env:ZIP_NAME)`` — Windows x64 single-file executable (``710SWL.exe``, requires .NET 8 Desktop Runtime) plus ``README.md``, ``HELP.md``, ``CHANGELOG.md``, and ``LICENSE``."
+            "- ``$($env:ZIP_NAME).sha256`` — SHA-256 checksum (``$($env:SHA256)``)."
+          )
+          if ($prevTag) {
+            $footer += ""
+            $footer += "**Full Changelog:** https://github.com/$($env:REPO)/compare/$prevTag...$($env:TAG)"
+          }
+
+          $fullNotes = $body + "`n" + ($footer -join "`n") + "`n"
+          Set-Content -Path $notesFile -Value $fullNotes -Encoding utf8
+          "file=$notesFile" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Generated release notes:"
+          Write-Host $fullNotes
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          ZIP_PATH: ${{ steps.verify.outputs.zip_path }}
+          SHA_PATH: ${{ steps.verify.outputs.sha_path }}
+          NOTES_FILE: ${{ steps.notes.outputs.file }}
+          IS_DRAFT: ${{ inputs.draft }}
+          IS_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          $tag = $env:TAG
+          $prevEap = $ErrorActionPreference
+          $ErrorActionPreference = "Continue"
+          $null = gh release view $tag 2>$null
+          $releaseExists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = $prevEap
+          if ($releaseExists) {
+            throw "Release '$tag' already exists. Delete it first or bump <Version> in FT710Monitor.csproj."
+          }
+
+          $ghArgs = @(
+            "release", "create", $tag,
+            $env:ZIP_PATH,
+            $env:SHA_PATH,
+            "--title", "710 SWL $tag",
+            "--notes-file", $env:NOTES_FILE
+          )
+
+          if ($env:EVENT_NAME -eq "workflow_dispatch") {
+            $ghArgs += @("--target", $env:COMMIT_SHA)
+          }
+          if ($env:IS_DRAFT -eq "true") {
+            $ghArgs += "--draft"
+          }
+          if ($env:IS_PRERELEASE -eq "true") {
+            $ghArgs += "--prerelease"
+          }
+          if ($env:IS_DRAFT -ne "true" -and $env:IS_PRERELEASE -ne "true") {
+            $ghArgs += "--latest"
+          }
+
+          gh @ghArgs
+          if ($LASTEXITCODE -ne 0) {
+            throw "gh release create failed with exit code $LASTEXITCODE"
+          }

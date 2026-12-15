@@ -11,10 +11,15 @@ All notable changes to **710 SWL** will be documented in this file.
 - **Favorite Stations Bookmarks:** Added a `★ FAVORITES` tab backed by `%LocalAppData%\710SWL\favorites.json` (pre-seeded with WWV 5/10/15 MHz and CHU 7850 kHz), `★ SAVE` and `REMOVE` buttons, and double-click to tune both frequency and mode.
 - **Band & Mode Buttons + Mouse-Wheel Tuning:** Added `SWL` and `HAM` band banks, 14 FT-710 operating mode buttons, and hoverable per-digit mouse-wheel tuning from `10 MHz` down to `1 Hz`.
 - **Slide-Out Settings Drawer & Quick Bottom Filter Bar:** Moved rarely changed CAT/schedule/grid settings into a right-hand `SETTINGS ☰` slide-out panel, unified the bottom status bar, and added one-click `SPAN: ±X kHz` and `UTC: LIVE / ALL HOURS` toggles.
+- **Built-In ILGRadio Demo Sample & About Dialog Buttons:** Embedded an ILGRadio demo sample CSV (`ilgadata-sample.csv`) for testing ILGRadio mode out of the box, and added ILGRadio subscription and PayPal Donate buttons to the About dialog.
 
 ### Changed
 - **Authentic FT-710 Display Theme & Font:** Matched the Yaesu FT-710 color palette (`#6064F8` blue, `#F88000` orange, `#F81818` red, glossy dark keys) and embedded the slanted **Russo One** frequency font.
+- **Settings Layout Alignment:** Aligned the `UPDATE EIBI` and `LOAD ILG FILE` buttons directly under their corresponding schedule database buttons.
 - **Repository Cleanup:** Removed legacy `.bak` source snapshots and ignored `*.bak*` in `.gitignore`.
+
+### Fixed
+- **EiBi / ILGRadio Schedule Database Switching:** Fixed switching between EiBi and ILGRadio schedule databases and improved `.csv`, `.txt`, and `.dbf` file loading.
 
 ## [1.0.0] - 2026-12-14
 
