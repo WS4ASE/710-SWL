@@ -116,13 +116,11 @@ namespace FT710Monitor
         private string _savedComPort = "";
         private string _lastEibiSeason = "";
         private DateTimeOffset? _lastEibiModifiedUtc;
-        private bool _usingExeFolderOverride = false;
         private string _customSchedulePath = "";
         private string _activeScheduleMode = "EIBI";
         private string _activeBandBank = "SWL";
         private bool _showFullBand = false;
         private bool _showingFavorites = false;
-        private bool _isSwitchingSource = false;
         private bool _isSettingsOpen = false;
 
         private static readonly HttpClient SharedHttpClient = new()
@@ -246,73 +244,125 @@ namespace FT710Monitor
             return $"EiBi ({fileName})";
         }
 
-        private void SetScheduleComboSelection(string modeTag)
+        private void UpdateScheduleSourceUI()
         {
-            if (ScheduleSourceCombo == null) return;
-            _isSwitchingSource = true;
-            try
-            {
-                foreach (ComboBoxItem item in ScheduleSourceCombo.Items)
-                {
-                    if (string.Equals(item.Tag?.ToString(), modeTag, StringComparison.OrdinalIgnoreCase))
-                    {
-                        ScheduleSourceCombo.SelectedItem = item;
-                        break;
-                    }
-                }
-            }
-            finally
-            {
-                _isSwitchingSource = false;
-            }
-        }
+            bool isIlg = string.Equals(_activeScheduleMode, "ILG", StringComparison.OrdinalIgnoreCase);
 
-        private void ScheduleSourceCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (_isInitializing || _isSwitchingSource || ScheduleSourceCombo?.SelectedItem is not ComboBoxItem item)
-                return;
-
-            string mode = item.Tag?.ToString() ?? "EIBI";
-            if (mode == "ILG")
+            if (UseEibiBtn != null && UseIlgBtn != null)
             {
-                if (!string.IsNullOrWhiteSpace(_customSchedulePath) && File.Exists(_customSchedulePath))
+                ApplyKeyHighlight(UseEibiBtn, !isIlg);
+
+                if (isIlg)
                 {
-                    _activeScheduleMode = "ILG";
-                    SaveSettings();
-                    LoadDefaultSchedule();
+                    UseIlgBtn.Background = AmberBankBg;
+                    UseIlgBtn.BorderBrush = AmberBankBorder;
+                    UseIlgBtn.Foreground = Ft710WhiteFg;
                 }
                 else
                 {
-                    // No ILGRadio file linked yet—open file picker, or revert combo if user cancels
-                    if (!PromptAndLoadCustomFile())
+                    ApplyKeyHighlight(UseIlgBtn, isActive: false);
+                }
+            }
+
+            if (IlgFilePathText != null)
+            {
+                if (!string.IsNullOrWhiteSpace(_customSchedulePath) && File.Exists(_customSchedulePath))
+                {
+                    IlgFilePathText.Text = $"ILGRadio file: {Path.GetFileName(_customSchedulePath)}";
+                    IlgFilePathText.ToolTip = _customSchedulePath;
+                }
+                else
+                {
+                    string? localIlg = FindLocalIlgFile();
+                    if (localIlg != null)
                     {
-                        SetScheduleComboSelection("EIBI");
+                        IlgFilePathText.Text = $"ILGRadio file: {Path.GetFileName(localIlg)} (in app folder)";
+                        IlgFilePathText.ToolTip = localIlg;
+                    }
+                    else
+                    {
+                        IlgFilePathText.Text = "ILGRadio file: None linked (click LOAD ILG FILE...)";
+                        IlgFilePathText.ToolTip = null;
                     }
                 }
             }
-            else
+        }
+
+        private static string? FindLocalIlgFile()
+        {
+            string exeDir = AppContext.BaseDirectory;
+            string[] candidates = { "ilgadata.csv", "ilgadata.dbf", "ilgadata.txt" };
+            foreach (string name in candidates)
             {
-                _activeScheduleMode = "EIBI";
+                string fullPath = Path.Combine(exeDir, name);
+                if (File.Exists(fullPath))
+                    return fullPath;
+            }
+            return null;
+        }
+
+        private void UseEibiBtn_Click(object sender, RoutedEventArgs e)
+        {
+            SwitchToEibi();
+        }
+
+        private void UseIlgBtn_Click(object sender, RoutedEventArgs e)
+        {
+            SwitchToIlgRadio();
+        }
+
+        private void DbSourceBadge_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (string.Equals(_activeScheduleMode, "ILG", StringComparison.OrdinalIgnoreCase))
+                SwitchToEibi();
+            else
+                SwitchToIlgRadio();
+            e.Handled = true;
+        }
+
+        private void SwitchToEibi()
+        {
+            _activeScheduleMode = "EIBI";
+            SaveSettings();
+            LoadDefaultSchedule();
+        }
+
+        private void SwitchToIlgRadio()
+        {
+            if (string.IsNullOrWhiteSpace(_customSchedulePath) || !File.Exists(_customSchedulePath))
+            {
+                string? localIlg = FindLocalIlgFile();
+                if (localIlg != null)
+                    _customSchedulePath = localIlg;
+            }
+
+            if (!string.IsNullOrWhiteSpace(_customSchedulePath) && File.Exists(_customSchedulePath))
+            {
+                _activeScheduleMode = "ILG";
                 SaveSettings();
                 LoadDefaultSchedule();
+            }
+            else
+            {
+                if (!PromptAndLoadCustomFile())
+                {
+                    UpdateScheduleSourceUI();
+                }
             }
         }
 
         private async void UpdateEibiBtn_Click(object sender, RoutedEventArgs e)
         {
-            if (_activeScheduleMode != "EIBI")
+            if (!string.Equals(_activeScheduleMode, "EIBI", StringComparison.OrdinalIgnoreCase))
             {
-                _activeScheduleMode = "EIBI";
-                SetScheduleComboSelection("EIBI");
-                SaveSettings();
-                LoadDefaultSchedule();
+                SwitchToEibi();
             }
             await CheckAndUpdateEibiAsync(manualTrigger: true);
         }
 
         private async Task CheckAndUpdateEibiAsync(bool manualTrigger)
         {
-            if ((_activeScheduleMode != "EIBI" || _usingExeFolderOverride) && !manualTrigger)
+            if (!string.Equals(_activeScheduleMode, "EIBI", StringComparison.OrdinalIgnoreCase) && !manualTrigger)
                 return;
 
             string season = GetCurrentEibiSeasonCode(DateTime.UtcNow);
@@ -352,7 +402,10 @@ namespace FT710Monitor
                         if (response.StatusCode == HttpStatusCode.NotModified)
                         {
                             if (manualTrigger)
+                            {
+                                LoadDefaultSchedule();
                                 StatusText.Text = $"EiBi schedule ({fileName}) is already up to date ({_allEntries.Count:N0} entries).";
+                            }
                             return;
                         }
 
@@ -376,18 +429,20 @@ namespace FT710Monitor
                         _lastEibiModifiedUtc = response.Content.Headers.LastModified ?? DateTimeOffset.UtcNow;
                         SaveSettings();
 
-                        var parsed = LoadScheduleFromFilePath(cachedPath);
-                        if (parsed.Count > 0)
+                        if (string.Equals(_activeScheduleMode, "EIBI", StringComparison.OrdinalIgnoreCase))
                         {
-                            _allEntries = parsed;
-                            _usingExeFolderOverride = false;
-                            RecalculateAllPaths();
-                            UpdateFilteredList();
+                            var parsed = LoadScheduleFromFilePath(cachedPath);
+                            if (parsed.Count > 0)
+                            {
+                                _allEntries = parsed;
+                                RecalculateAllPaths();
+                                UpdateFilteredList();
 
-                            string stamp = _lastEibiModifiedUtc.Value.UtcDateTime.ToString("yyyy-MM-dd");
-                            UpdateDbSourceIndicator($"EiBi ({fileName})");
-                            UpdateDbSourceIndicator($"EiBi ({fileName})");
-                            StatusText.Text = $"Updated EiBi {fileName} ({stamp}): {_allEntries.Count:N0} entries loaded.";
+                                string stamp = _lastEibiModifiedUtc.Value.UtcDateTime.ToString("yyyy-MM-dd");
+                                UpdateDbSourceIndicator($"EiBi ({fileName})");
+                                UpdateScheduleSourceUI();
+                                StatusText.Text = $"Updated EiBi {fileName} ({stamp}): {_allEntries.Count:N0} entries loaded.";
+                            }
                         }
                         return;
                     }
@@ -641,73 +696,90 @@ namespace FT710Monitor
         private void LoadDefaultSchedule()
         {
             string season = GetCurrentEibiSeasonCode(DateTime.UtcNow);
-            _usingExeFolderOverride = false;
 
-            // 0. If user selected ILGRadio mode and a valid file is saved, load it
-            if (_activeScheduleMode == "ILG" && !string.IsNullOrWhiteSpace(_customSchedulePath) && File.Exists(_customSchedulePath))
+            // 0. If user selected ILGRadio mode, load their saved (or local folder) ILGRadio file
+            if (string.Equals(_activeScheduleMode, "ILG", StringComparison.OrdinalIgnoreCase))
+            {
+                string? ilgPath = (!string.IsNullOrWhiteSpace(_customSchedulePath) && File.Exists(_customSchedulePath))
+                    ? _customSchedulePath
+                    : FindLocalIlgFile();
+
+                if (!string.IsNullOrWhiteSpace(ilgPath) && File.Exists(ilgPath))
+                {
+                    try
+                    {
+                        var parsed = LoadScheduleFromFilePath(ilgPath);
+                        if (parsed.Count > 0)
+                        {
+                            _customSchedulePath = ilgPath;
+                            _allEntries = parsed;
+                            RecalculateAllPaths();
+                            string customName = Path.GetFileName(ilgPath);
+                            UpdateDbSourceIndicator(DetectSourceLabel(_allEntries, customName));
+                            UpdateScheduleSourceUI();
+                            StatusText.Text = $"Loaded {_allEntries.Count:N0} entries from {customName}.";
+                            UpdateFilteredList();
+                            return;
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+
+                // Linked ILGRadio file missing or unreadable — fall back cleanly to EiBi
+                _activeScheduleMode = "EIBI";
+                SaveSettings();
+            }
+
+            // 1. EiBi mode: check auto-downloaded EiBi cache in %LocalAppData%\710SWL\Schedules\
+            string cachedSeasonPath = Path.Combine(ScheduleCacheDir, $"freq-{season}.txt");
+            if (File.Exists(cachedSeasonPath))
             {
                 try
                 {
-                    _allEntries = LoadScheduleFromFilePath(_customSchedulePath);
-                    SetScheduleComboSelection("ILG");
-                    RecalculateAllPaths();
-                    string customName = Path.GetFileName(_customSchedulePath);
-                    UpdateDbSourceIndicator(DetectSourceLabel(_allEntries, customName));
-                    StatusText.Text = $"Loaded {_allEntries.Count:N0} entries from {customName}.";
-                    UpdateFilteredList();
-                    return;
+                    var parsed = LoadScheduleFromFilePath(cachedSeasonPath);
+                    if (parsed.Count > 0)
+                    {
+                        _allEntries = parsed;
+                        RecalculateAllPaths();
+                        UpdateDbSourceIndicator($"EiBi (freq-{season}.txt)");
+                        UpdateScheduleSourceUI();
+                        StatusText.Text = $"Loaded {_allEntries.Count:N0} EiBi entries (freq-{season}.txt).";
+                        UpdateFilteredList();
+                        return;
+                    }
                 }
                 catch
                 {
-                    _activeScheduleMode = "EIBI";
-                    SetScheduleComboSelection("EIBI");
-                    SaveSettings();
                 }
             }
 
-            SetScheduleComboSelection("EIBI");
-
-            // 1. Check for user-supplied external schedule file next to FT710Monitor.exe
+            // 2. EiBi mode: check for a local EiBi schedule file next to the app (never ILGRadio files)
             string exeDir = AppContext.BaseDirectory;
-            string[] externalCandidates = { "ilgadata.csv", $"freq-{season}.txt", $"bc-{season}.txt", "freq-b26.txt", "bc-b26.txt" };
-            foreach (string candidate in externalCandidates)
+            string[] eibiLocalCandidates = { $"freq-{season}.txt", $"bc-{season}.txt", "freq-b26.txt", "bc-b26.txt" };
+            foreach (string candidate in eibiLocalCandidates)
             {
                 string fullPath = Path.Combine(exeDir, candidate);
                 if (File.Exists(fullPath))
                 {
                     try
                     {
-                        _allEntries = LoadScheduleFromFilePath(fullPath);
-                        _usingExeFolderOverride = true;
-                        RecalculateAllPaths();
-                        UpdateDbSourceIndicator(DetectSourceLabel(_allEntries, candidate));
-                        UpdateDbSourceIndicator(DetectSourceLabel(_allEntries, candidate));
-                        StatusText.Text = $"Loaded {_allEntries.Count:N0} entries from {candidate}.";
-                        UpdateFilteredList();
-                        return;
+                        var parsed = LoadScheduleFromFilePath(fullPath);
+                        if (parsed.Count > 0)
+                        {
+                            _allEntries = parsed;
+                            RecalculateAllPaths();
+                            UpdateDbSourceIndicator($"EiBi ({candidate})");
+                            UpdateScheduleSourceUI();
+                            StatusText.Text = $"Loaded {_allEntries.Count:N0} EiBi entries from {candidate}.";
+                            UpdateFilteredList();
+                            return;
+                        }
                     }
                     catch
                     {
                     }
-                }
-            }
-
-            // 2. Check auto-downloaded EiBi cache in %LocalAppData%\FT710Monitor\Schedules\
-            string cachedSeasonPath = Path.Combine(ScheduleCacheDir, $"freq-{season}.txt");
-            if (File.Exists(cachedSeasonPath))
-            {
-                try
-                {
-                    _allEntries = LoadScheduleFromFilePath(cachedSeasonPath);
-                    RecalculateAllPaths();
-                    UpdateDbSourceIndicator($"EiBi (freq-{season}.txt)");
-                    UpdateDbSourceIndicator($"EiBi (freq-{season}.txt)");
-                    StatusText.Text = $"Loaded {_allEntries.Count:N0} cached EiBi entries (freq-{season}.txt).";
-                    UpdateFilteredList();
-                    return;
-                }
-                catch
-                {
                 }
             }
 
@@ -716,12 +788,12 @@ namespace FT710Monitor
             string? resourceName = assembly.GetManifestResourceNames()
                 .FirstOrDefault(n =>
                     n.EndsWith("freq-b26.txt", StringComparison.OrdinalIgnoreCase) ||
-                    n.EndsWith("bc-b26.txt", StringComparison.OrdinalIgnoreCase) ||
-                    n.EndsWith("ilgadata.csv", StringComparison.OrdinalIgnoreCase));
+                    n.EndsWith("bc-b26.txt", StringComparison.OrdinalIgnoreCase));
 
             if (resourceName == null)
             {
-                StatusText.Text = "No embedded schedule found. Click UPDATE EIBI or LOAD ILGRADIO.";
+                UpdateScheduleSourceUI();
+                StatusText.Text = "No embedded EiBi schedule found. Click UPDATE EIBI or LOAD ILG FILE.";
                 return;
             }
 
@@ -733,12 +805,13 @@ namespace FT710Monitor
                 _allEntries = ParseScheduleStream(stream, resourceName);
                 RecalculateAllPaths();
                 UpdateDbSourceIndicator("EiBi (Built-in)");
-                UpdateDbSourceIndicator("EiBi (Built-in)");
+                UpdateScheduleSourceUI();
                 StatusText.Text = $"Loaded {_allEntries.Count:N0} built-in EiBi entries.";
                 UpdateFilteredList();
             }
             catch (Exception ex)
             {
+                UpdateScheduleSourceUI();
                 StatusText.Text = $"Embedded schedule load failed: {ex.Message}";
             }
         }
@@ -2350,23 +2423,34 @@ namespace FT710Monitor
         {
             var dlg = new OpenFileDialog
             {
-                Filter = "Schedule Files (*.csv;*.dbf;*.txt)|*.csv;*.dbf;*.txt|All Files (*.*)|*.*",
-                Title = "Select ILGRadio (ilgadata.csv / .dbf) or External Schedule File"
+                Filter = "ILGRadio / Schedule Files (*.csv;*.txt;*.dbf)|*.csv;*.txt;*.dbf|All Files (*.*)|*.*",
+                Title = "Select ILGRadio (.csv, .txt, or .dbf) Schedule File"
             };
 
             if (dlg.ShowDialog() != true) return false;
 
             try
             {
-                _allEntries = LoadScheduleFromFilePath(dlg.FileName);
+                var parsed = LoadScheduleFromFilePath(dlg.FileName);
+                if (parsed.Count == 0)
+                {
+                    MessageBox.Show(
+                        "No schedule entries were found in the selected file.\n\nMake sure it is a valid ILGRadio (.csv, .txt, or .dbf) or EiBi schedule file.",
+                        "Empty Schedule File",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                    return false;
+                }
+
+                _allEntries = parsed;
                 _customSchedulePath = dlg.FileName;
                 _activeScheduleMode = "ILG";
-                SetScheduleComboSelection("ILG");
                 SaveSettings();
                 RecalculateAllPaths();
                 string pickedName = Path.GetFileName(dlg.FileName);
                 UpdateDbSourceIndicator(DetectSourceLabel(_allEntries, pickedName));
-                StatusText.Text = $"Loaded {_allEntries.Count:N0} entries from {pickedName} (use SCHEDULE DB dropdown to toggle EiBi / ILGRadio).";
+                UpdateScheduleSourceUI();
+                StatusText.Text = $"Loaded {_allEntries.Count:N0} entries from {pickedName}.";
                 UpdateFilteredList();
                 return true;
             }
@@ -2641,8 +2725,22 @@ namespace FT710Monitor
             var lines = rawLines.Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
             if (lines.Count == 0) return list;
 
-            char delim = lines[0].Contains(';') ? ';' : primaryDelimiter;
-            var firstCols = SplitDelimitedLine(lines[0], delim);
+            string headerLine = lines[0].TrimStart('\uFEFF');
+            lines[0] = headerLine;
+
+            int semiCount = headerLine.Count(c => c == ';');
+            int tabCount = headerLine.Count(c => c == '\t');
+            int commaCount = headerLine.Count(c => c == ',');
+
+            char delim = primaryDelimiter;
+            if (semiCount >= tabCount && semiCount >= commaCount && semiCount > 0)
+                delim = ';';
+            else if (tabCount >= semiCount && tabCount >= commaCount && tabCount > 0)
+                delim = '\t';
+            else if (commaCount > 0)
+                delim = ',';
+
+            var firstCols = SplitDelimitedLine(headerLine, delim);
 
             bool hasHeader = !double.TryParse(
                 firstCols[0].Trim(),
@@ -2656,7 +2754,7 @@ namespace FT710Monitor
             if (hasHeader)
             {
                 for (int c = 0; c < firstCols.Length; c++)
-                    colMap[firstCols[c].Trim().ToUpperInvariant()] = c;
+                    colMap[firstCols[c].Trim().TrimStart('\uFEFF').ToUpperInvariant()] = c;
                 startRow = 1;
             }
 
