@@ -9,7 +9,7 @@
 1. **Install Prerequisites:** Ensure the [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) and Yaesu USB Virtual COM Port drivers are installed.
 2. **Identify Your COM Port:** Connect your Yaesu FT-710 via USB and open Windows **Device Manager > Ports (COM & LPT)**. Note the **Enhanced COM Port** number (used for CAT control; the Standard COM port is used for PTT/CW/FSK).
 3. **Configure CAT Rate:** Verify the transceiver's CAT baud rate matches `CAT RATE` in **710 SWL** (default is `38400` bps on the FT-710).
-4. **Connect:** Select your `CAT PORT` and `CAT RATE` in the top control strip, then click **CONNECT CAT**.
+4. **Connect:** Click **SETTINGS ☰** at the bottom-right corner to open the slide-out Settings panel, choose your `CAT PORT` and `CAT RATE`, and click **CONNECT CAT** (you can also click the CAT status badge on the bottom bar to connect or disconnect with one click).
 
 ---
 
@@ -22,6 +22,7 @@
 * **A/B SWAP:** Swaps `VFO-A` and `VFO-B` directly on the transceiver using the Yaesu `SV;` CAT command.
 * **Live S-Meter Gauge:** Shows real-time signal strength calibrated from `S1` to `S9 +60 dB` (`SM0;` CAT polling).
 * **UTC Clock:** Displays live Coordinated Universal Time (`UTC`) used to match active broadcast transmissions.
+* **Slide-Out Settings Panel (`SETTINGS ☰`):** Holds CAT port/rate setup, `SCAN PORTS`, `SCHEDULE DB`, `UPDATE EIBI`, `SPAN (± kHz)`, `MY GRID`, `ALL HOURS & DAYS`, and `ABOUT`, keeping the main radio screen uncluttered. Press `Esc` or click outside to close.
 
 ---
 

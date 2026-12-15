@@ -21,6 +21,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace FT710Monitor
@@ -102,6 +103,7 @@ namespace FT710Monitor
         private string _activeScheduleMode = "EIBI";
         private string _activeBandBank = "SWL";
         private bool _isSwitchingSource = false;
+        private bool _isSettingsOpen = false;
 
         private static readonly HttpClient SharedHttpClient = new()
         {
@@ -398,7 +400,7 @@ namespace FT710Monitor
 
                 string latDir = lat >= 0 ? "N" : "S";
                 string lonDir = lon >= 0 ? "E" : "W";
-                QthHeaderText.Text = $"QTH: {normalized} ({Math.Abs(lat):F2}°{latDir}, {Math.Abs(lon):F2}°{lonDir})  //  SCROLL FREQ DIGITS TO TUNE  //  DOUBLE-CLICK ROW TO TUNE";
+                QthHeaderText.Text = $"QTH: {normalized} ({Math.Abs(lat):F2}°{latDir}, {Math.Abs(lon):F2}°{lonDir})";
 
                 RecalculateAllPaths();
                 if (saveToDisk) SaveSettings();
@@ -965,10 +967,77 @@ namespace FT710Monitor
             }
             UpdateSMeter(0);
             ConnectBtn.Content = "CONNECT CAT";
-            ConnectBtn.Foreground = Brushes.White;
+            ConnectBtn.Foreground = Ft710WhiteFg;
             CatLed.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#555555"));
             CatBadgeText.Text = "CAT STANDBY";
             StatusText.Text = "CAT disconnected.";
+        }
+
+        private void SettingsToggleBtn_Click(object sender, RoutedEventArgs e)
+        {
+            SetSettingsDrawerOpen(!_isSettingsOpen);
+        }
+
+        private void CloseSettingsBtn_Click(object sender, RoutedEventArgs e)
+        {
+            SetSettingsDrawerOpen(false);
+        }
+
+        private void SettingsBackdrop_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            SetSettingsDrawerOpen(false);
+        }
+
+        private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape && _isSettingsOpen)
+            {
+                SetSettingsDrawerOpen(false);
+                e.Handled = true;
+            }
+        }
+
+        private void SetSettingsDrawerOpen(bool open)
+        {
+            _isSettingsOpen = open;
+
+            if (SettingsToggleBtn != null)
+            {
+                Brush activeBg = TryFindResource("Ft710BlueBadgeBrush") as Brush ?? ActiveKeyBg;
+                Brush inactiveBg = TryFindResource("Ft710SoftKeyBrush") as Brush ?? InactiveKeyBg;
+                SettingsToggleBtn.Background = open ? activeBg : inactiveBg;
+                SettingsToggleBtn.BorderBrush = open ? ActiveKeyBorder : new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6064F8"));
+            }
+
+            if (open)
+            {
+                SettingsOverlay.Visibility = Visibility.Visible;
+                var slideIn = new DoubleAnimation
+                {
+                    From = 360,
+                    To = 0,
+                    Duration = TimeSpan.FromMilliseconds(180),
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                };
+                SettingsDrawerTransform.BeginAnimation(TranslateTransform.XProperty, slideIn);
+            }
+            else
+            {
+                var slideOut = new DoubleAnimation
+                {
+                    To = 360,
+                    Duration = TimeSpan.FromMilliseconds(150),
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                };
+                slideOut.Completed += (_, _) =>
+                {
+                    if (!_isSettingsOpen)
+                    {
+                        SettingsOverlay.Visibility = Visibility.Collapsed;
+                    }
+                };
+                SettingsDrawerTransform.BeginAnimation(TranslateTransform.XProperty, slideOut);
+            }
         }
 
         private void SwapVfoBtn_Click(object sender, RoutedEventArgs e)
