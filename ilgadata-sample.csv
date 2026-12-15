@@ -1,0 +1,24 @@
+FREQKHZ;TIMES:UTC;1=SUN;CALL SIGN - NETWORK IDENTIFICATION;LANGUAGE;POWERKW;AZI;LONGI;LATI;TARGET;LOCATION OF TRANSMITTER;COUNTRY OF TRANSM.;CIRAFZONES - RECEPTION ZONES;REMARKS/COMMENT;NOTES - FURTHER INFO
+60.0;0000-2400;1234567;WWVB NIST Time Signal;TS;70;ND;105.05W;40.68N;NAm;Fort Collins, CO;USA;06 07 08;Built-in demo entry (ILGRadio CSV format);60 kHz LF standard time & frequency
+60.0;0000-2400;1234567;MSF NPL Time Signal;TS;17;ND;3.28W;54.91N;Eu;Anthorn;G;27 28;Built-in demo entry (ILGRadio CSV format);60 kHz UK standard time & frequency
+77.5;0000-2400;1234567;DCF77 PTB Time Signal;TS;50;ND;9.01E;50.01N;Eu;Mainflingen;D;27 28;Built-in demo entry (ILGRadio CSV format);77.5 kHz German standard time & frequency
+2500.0;0000-2400;1234567;WWV NIST Time Signal;E;2.5;ND;105.04W;40.68N;NAm;Fort Collins, CO;USA;06 07 08;Built-in demo entry (ILGRadio CSV format);NIST standard time & frequency - 2.5 MHz
+2500.0;0000-2400;1234567;WWVH NIST Time Signal;E;5;ND;159.76W;21.99N;Pac;Kekaha, Kauai;HWA;61;Built-in demo entry (ILGRadio CSV format);NIST Pacific time & frequency - 2.5 MHz
+3330.0;0000-2400;1234567;CHU NRC Time Signal;E/F;3;ND;75.75W;45.30N;NAm;Ottawa, ON;CAN;04 08 09;Built-in demo entry (ILGRadio CSV format);Canada NRC USB+carrier time signal - 3.33 MHz
+4996.0;0000-2400;1234567;RWM Time Signal;TS;5;ND;38.20E;55.73N;Eu;Taldom, Moscow;RUS;29;Built-in demo entry (ILGRadio CSV format);Russian standard time & frequency - 4.996 MHz
+5000.0;0000-2400;1234567;WWV NIST Time Signal;E;10;ND;105.04W;40.68N;NAm;Fort Collins, CO;USA;06 07 08;Built-in demo entry (ILGRadio CSV format);NIST standard time & frequency - 5 MHz
+5000.0;0000-2400;1234567;WWVH NIST Time Signal;E;10;ND;159.76W;21.99N;Pac;Kekaha, Kauai;HWA;61;Built-in demo entry (ILGRadio CSV format);NIST Pacific time & frequency - 5 MHz
+5000.0;0000-2400;1234567;BPM NTSC Time Signal;TS;20;ND;109.54E;35.00N;FE;Pucheng;CHN;43 44;Built-in demo entry (ILGRadio CSV format);China NTSC time & frequency - 5 MHz
+7850.0;0000-2400;1234567;CHU NRC Time Signal;E/F;10;ND;75.75W;45.30N;NAm;Ottawa, ON;CAN;04 08 09;Built-in demo entry (ILGRadio CSV format);Canada NRC USB+carrier time signal - 7.85 MHz
+9996.0;0000-2400;1234567;RWM Time Signal;TS;5;ND;38.20E;55.73N;Eu;Taldom, Moscow;RUS;29;Built-in demo entry (ILGRadio CSV format);Russian standard time & frequency - 9.996 MHz
+10000.0;0000-2400;1234567;WWV NIST Time Signal;E;10;ND;105.04W;40.68N;NAm;Fort Collins, CO;USA;06 07 08;Built-in demo entry (ILGRadio CSV format);NIST standard time & frequency - 10 MHz
+10000.0;0000-2400;1234567;WWVH NIST Time Signal;E;10;ND;159.76W;21.99N;Pac;Kekaha, Kauai;HWA;61;Built-in demo entry (ILGRadio CSV format);NIST Pacific time & frequency - 10 MHz
+10000.0;0000-2400;1234567;BPM NTSC Time Signal;TS;20;ND;109.54E;35.00N;FE;Pucheng;CHN;43 44;Built-in demo entry (ILGRadio CSV format);China NTSC time & frequency - 10 MHz
+10000.0;0000-2400;1234567;PPE Observatorio Nacional;P;1;ND;43.22W;22.90S;SAm;Rio de Janeiro;B;15;Built-in demo entry (ILGRadio CSV format);Brazil standard time & frequency - 10 MHz
+14670.0;0000-2400;1234567;CHU NRC Time Signal;E/F;3;ND;75.75W;45.30N;NAm;Ottawa, ON;CAN;04 08 09;Built-in demo entry (ILGRadio CSV format);Canada NRC USB+carrier time signal - 14.67 MHz
+14996.0;0000-2400;1234567;RWM Time Signal;TS;8;ND;38.20E;55.73N;Eu;Taldom, Moscow;RUS;29;Built-in demo entry (ILGRadio CSV format);Russian standard time & frequency - 14.996 MHz
+15000.0;0000-2400;1234567;WWV NIST Time Signal;E;10;ND;105.04W;40.68N;NAm;Fort Collins, CO;USA;06 07 08;Built-in demo entry (ILGRadio CSV format);NIST standard time & frequency - 15 MHz
+15000.0;0000-2400;1234567;WWVH NIST Time Signal;E;10;ND;159.76W;21.99N;Pac;Kekaha, Kauai;HWA;61;Built-in demo entry (ILGRadio CSV format);NIST Pacific time & frequency - 15 MHz
+15000.0;0000-2400;1234567;BPM NTSC Time Signal;TS;20;ND;109.54E;35.00N;FE;Pucheng;CHN;43 44;Built-in demo entry (ILGRadio CSV format);China NTSC time & frequency - 15 MHz
+20000.0;0000-2400;1234567;WWV NIST Time Signal;E;2.5;ND;105.04W;40.68N;NAm;Fort Collins, CO;USA;06 07 08;Built-in demo entry (ILGRadio CSV format);NIST standard time & frequency - 20 MHz
+25000.0;0000-2400;1234567;WWV NIST Time Signal;E;2.5;ND;105.04W;40.68N;NAm;Fort Collins, CO;USA;06 07 08;Built-in demo entry (ILGRadio CSV format);NIST standard time & frequency - 25 MHz

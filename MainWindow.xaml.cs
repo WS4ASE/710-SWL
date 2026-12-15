@@ -281,8 +281,8 @@ namespace FT710Monitor
                     }
                     else
                     {
-                        IlgFilePathText.Text = "ILGRadio file: None linked (click LOAD ILG FILE...)";
-                        IlgFilePathText.ToolTip = null;
+                        IlgFilePathText.Text = "ILGRadio file: Built-in Demo Sample (click LOAD ILG FILE...)";
+                        IlgFilePathText.ToolTip = "Includes sample time-signal stations in ILGRadio CSV format. Click LOAD ILG FILE... to use your full ILGRadio database.";
                     }
                 }
             }
@@ -336,19 +336,9 @@ namespace FT710Monitor
                     _customSchedulePath = localIlg;
             }
 
-            if (!string.IsNullOrWhiteSpace(_customSchedulePath) && File.Exists(_customSchedulePath))
-            {
-                _activeScheduleMode = "ILG";
-                SaveSettings();
-                LoadDefaultSchedule();
-            }
-            else
-            {
-                if (!PromptAndLoadCustomFile())
-                {
-                    UpdateScheduleSourceUI();
-                }
-            }
+            _activeScheduleMode = "ILG";
+            SaveSettings();
+            LoadDefaultSchedule();
         }
 
         private async void UpdateEibiBtn_Click(object sender, RoutedEventArgs e)
@@ -697,7 +687,7 @@ namespace FT710Monitor
         {
             string season = GetCurrentEibiSeasonCode(DateTime.UtcNow);
 
-            // 0. If user selected ILGRadio mode, load their saved (or local folder) ILGRadio file
+            // 0. If user selected ILGRadio mode, load their saved file, local folder file, or built-in demo sample
             if (string.Equals(_activeScheduleMode, "ILG", StringComparison.OrdinalIgnoreCase))
             {
                 string? ilgPath = (!string.IsNullOrWhiteSpace(_customSchedulePath) && File.Exists(_customSchedulePath))
@@ -727,7 +717,11 @@ namespace FT710Monitor
                     }
                 }
 
-                // Linked ILGRadio file missing or unreadable — fall back cleanly to EiBi
+                // Fallback to built-in demo sample in ILGRadio CSV format
+                if (TryLoadBuiltInIlgSample())
+                    return;
+
+                // If sample resource is unavailable, fall back cleanly to EiBi
                 _activeScheduleMode = "EIBI";
                 SaveSettings();
             }
@@ -813,6 +807,37 @@ namespace FT710Monitor
             {
                 UpdateScheduleSourceUI();
                 StatusText.Text = $"Embedded schedule load failed: {ex.Message}";
+            }
+        }
+
+        private bool TryLoadBuiltInIlgSample()
+        {
+            var assembly = Assembly.GetExecutingAssembly();
+            string? sampleResource = assembly.GetManifestResourceNames()
+                .FirstOrDefault(n => n.EndsWith("ilgadata-sample.csv", StringComparison.OrdinalIgnoreCase));
+
+            if (sampleResource == null)
+                return false;
+
+            try
+            {
+                using Stream? stream = assembly.GetManifestResourceStream(sampleResource);
+                if (stream == null) return false;
+
+                var parsed = ParseScheduleStream(stream, "ilgadata-sample.csv");
+                if (parsed.Count == 0) return false;
+
+                _allEntries = parsed;
+                RecalculateAllPaths();
+                UpdateDbSourceIndicator("ILGRadio (Demo Sample)");
+                UpdateScheduleSourceUI();
+                StatusText.Text = $"Loaded {_allEntries.Count:N0} built-in ILGRadio demo entries (click LOAD ILG FILE... to load your full database).";
+                UpdateFilteredList();
+                return true;
+            }
+            catch
+            {
+                return false;
             }
         }
 
@@ -3005,8 +3030,8 @@ namespace FT710Monitor
             var dlg = new Window
             {
                 Title = $"About 710 SWL {GetAppVersionString()}",
-                Width = 530,
-                Height = 405,
+                Width = 545,
+                Height = 455,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this,
                 ResizeMode = ResizeMode.NoResize,
@@ -3027,16 +3052,22 @@ namespace FT710Monitor
 
             var linkBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6064F8"));
             var hyperBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#888CFF"));
+            var orangeBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F88000"));
 
-            void OpenUri(object _, System.Windows.Navigation.RequestNavigateEventArgs args)
+            void OpenExternalUrl(string url)
             {
                 try
                 {
-                    Process.Start(new ProcessStartInfo(args.Uri.AbsoluteUri) { UseShellExecute = true });
+                    Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
                 }
                 catch
                 {
                 }
+            }
+
+            void OpenUri(object _, System.Windows.Navigation.RequestNavigateEventArgs args)
+            {
+                OpenExternalUrl(args.Uri.AbsoluteUri);
                 args.Handled = true;
             }
 
@@ -3077,24 +3108,51 @@ namespace FT710Monitor
                 Margin = new Thickness(0, 0, 0, 12)
             });
 
-            root.Children.Add(new TextBlock
+            var ilgSubLink = new Hyperlink(new Run("https://www.ilgradio.com/password-order/"))
             {
-                Text = "DATA & WARRANTY:\nShortwave schedule data is provided courtesy of EiBi (eibispace.de) with automatic seasonal/mid-season updates. Users may also load their own compatible external schedule files. Provided \"AS-IS\" without warranty of any kind.",
+                NavigateUri = new Uri("https://www.ilgradio.com/password-order/"),
+                Foreground = orangeBrush
+            };
+            ilgSubLink.RequestNavigate += OpenUri;
+
+            var dataBlock = new TextBlock
+            {
                 Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#CCCCCC")),
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 12,
                 Margin = new Thickness(0, 0, 0, 18)
-            });
+            };
+            dataBlock.Inlines.Add(new Run("DATA & WARRANTY:\nShortwave schedule data is provided courtesy of EiBi (eibispace.de) with automatic seasonal/mid-season updates. A small built-in demo file in ILGRadio CSV format is included for testing. For full daily ILGRadio broadcast and utility databases, subscribe at: "));
+            dataBlock.Inlines.Add(ilgSubLink);
+            dataBlock.Inlines.Add(new Run("\nProvided \"AS-IS\" without warranty of any kind."));
+            root.Children.Add(dataBlock);
+
+            var actionRow = new DockPanel { LastChildFill = false };
+
+            var ilgBtn = new Button
+            {
+                Content = "GET ILGRADIO SUBSCRIPTION",
+                Padding = new Thickness(12, 6, 12, 6),
+                Style = (Style)FindResource("FtSoftKeyButton"),
+                BorderBrush = orangeBrush,
+                Foreground = orangeBrush,
+                ToolTip = "Open the official ILGRadio subscription page (ilgradio.com/password-order/)"
+            };
+            ilgBtn.Click += (_, _) => OpenExternalUrl("https://www.ilgradio.com/password-order/");
+            DockPanel.SetDock(ilgBtn, Dock.Left);
+            actionRow.Children.Add(ilgBtn);
 
             var closeBtn = new Button
             {
                 Content = "CLOSE",
                 Width = 110,
-                HorizontalAlignment = HorizontalAlignment.Right,
                 Style = (Style)FindResource("FtSoftKeyButton")
             };
             closeBtn.Click += (_, _) => dlg.Close();
-            root.Children.Add(closeBtn);
+            DockPanel.SetDock(closeBtn, Dock.Right);
+            actionRow.Children.Add(closeBtn);
+
+            root.Children.Add(actionRow);
 
             dlg.Content = root;
             dlg.SourceInitialized += (_, _) => ApplyDarkTitleBar(dlg);
