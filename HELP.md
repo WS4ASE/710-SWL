@@ -45,9 +45,9 @@
 ## 4. Schedule Databases (EiBi & ILGRadio)
 
 * **Built-in EiBi Schedule:** Ships with an embedded EiBi shortwave schedule (`eibispace.de`) and checks automatically in the background for seasonal (`A`/`B`) and mid-season updates.
-* **User-Supplied ILGRadio Support:** Click the `...` button next to `SCHEDULE DB` to load your own `ilgadata.csv` or `.dbf` file.
-* **Instant Database Toggle:** Use the `SCHEDULE DB` dropdown to switch back and forth between **EiBi** and **ILGRadio** without restarting. Your linked ILGRadio file path persists across sessions.
-* **SOURCE Status Badge:** The bottom status bar displays `EIBI` or `ILGRADIO` so you always know which schedule database is active.
+* **User-Supplied ILGRadio Support:** Open **SETTINGS ☰** and click **LOAD ILG FILE...** to select your own ILGRadio `.csv`, `.txt`, or `.dbf` file. Your linked file path is saved across sessions.
+* **Instant Database Switch:** Click **EIBI (BUILT-IN)** or **ILGRADIO** inside **SETTINGS ☰** — or click the **SOURCE** badge directly on the bottom status bar — to switch back and forth immediately without restarting.
+* **SOURCE Status Badge:** The bottom status bar displays `SOURCE: EIBI (...)` in blue or `SOURCE: ILGRADIO (...)` in orange so you always know which database is active.
 
 ---
 

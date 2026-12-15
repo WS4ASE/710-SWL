@@ -614,8 +614,9 @@
                     </StackPanel>
                 </Button>
 
-                <!-- Schedule Source Badge -->
-                <Border x:Name="DbSourceBorder" Grid.Column="1" Background="#121438" BorderBrush="#6064F8" BorderThickness="1" CornerRadius="3" Padding="7,2" VerticalAlignment="Center" Margin="0,0,6,0">
+                <!-- Clickable Schedule Source Badge (1-click toggle EiBi / ILGRadio) -->
+                <Border x:Name="DbSourceBorder" Grid.Column="1" Background="#121438" BorderBrush="#6064F8" BorderThickness="1" CornerRadius="3" Padding="7,2" VerticalAlignment="Center" Margin="0,0,6,0"
+                        Cursor="Hand" ToolTip="Click to switch between EiBi and ILGRadio" MouseLeftButtonDown="DbSourceBadge_MouseLeftButtonDown">
                     <TextBlock x:Name="DbSourceText" Text="SOURCE: EIBI" Foreground="#6064F8" FontFamily="Consolas" FontWeight="Bold" FontSize="11.5"/>
                 </Border>
 
@@ -711,23 +712,38 @@
                                 <StackPanel>
                                     <TextBlock Text="SCHEDULE DATABASE" Foreground="#F88000" FontWeight="Bold" FontSize="13" Margin="0,0,0,8"/>
 
-                                    <Grid Margin="0,0,0,10">
+                                    <Grid Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-                                        <ComboBox x:Name="ScheduleSourceCombo" Grid.Column="0" SelectedIndex="0" SelectionChanged="ScheduleSourceCombo_SelectionChanged"
-                                                  ToolTip="Instant toggle between built-in/auto-updated EiBi and your saved ILGRadio file">
-                                            <ComboBoxItem Content="EiBi (Auto)" Tag="EIBI"/>
-                                            <ComboBoxItem Content="ILGRadio" Tag="ILG"/>
-                                        </ComboBox>
-                                        <Button x:Name="BrowseIlgBtn" Grid.Column="1" Content="..." ToolTip="Browse for ILGRadio (ilgadata.csv / .dbf) or external schedule file"
-                                                Style="{StaticResource FtSoftKeyButton}" Padding="10,4" FontSize="13" Margin="6,0,0,0"
-                                                Click="LoadFileBtn_Click"/>
+                                        <Button x:Name="UseEibiBtn" Grid.Column="0" Content="EIBI (BUILT-IN)"
+                                                Style="{StaticResource FtSoftKeyButton}" Padding="8,6" FontSize="12.5" Margin="0,0,4,0"
+                                                ToolTip="Switch to the built-in / auto-updated EiBi schedule database"
+                                                Click="UseEibiBtn_Click"/>
+                                        <Button x:Name="UseIlgBtn" Grid.Column="1" Content="ILGRADIO"
+                                                Style="{StaticResource FtSoftKeyButton}" Padding="8,6" FontSize="12.5" Margin="4,0,0,0"
+                                                ToolTip="Switch to your user-supplied ILGRadio (.csv, .txt, or .dbf) file"
+                                                Click="UseIlgBtn_Click"/>
                                     </Grid>
 
-                                    <Button x:Name="UpdateEibiBtn" Content="UPDATE EIBI SCHEDULE" ToolTip="Check eibispace.de for latest seasonal/weekly schedule update"
-                                            Style="{StaticResource FtSoftKeyButton}" Padding="10,6" FontSize="13" Click="UpdateEibiBtn_Click"/>
+                                    <TextBlock x:Name="IlgFilePathText" Text="ILGRadio file: None linked"
+                                               Foreground="#A8A8A8" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="BrowseIlgBtn" Grid.Column="0" Content="LOAD ILG FILE..."
+                                                ToolTip="Browse for a user-supplied ILGRadio (.csv, .txt, or .dbf) schedule file"
+                                                Style="{StaticResource FtSoftKeyButton}" Padding="8,6" FontSize="12" Margin="0,0,4,0"
+                                                Click="LoadFileBtn_Click"/>
+                                        <Button x:Name="UpdateEibiBtn" Grid.Column="1" Content="UPDATE EIBI"
+                                                ToolTip="Check eibispace.de for latest seasonal/weekly EiBi schedule update"
+                                                Style="{StaticResource FtSoftKeyButton}" Padding="8,6" FontSize="12" Margin="4,0,0,0"
+                                                Click="UpdateEibiBtn_Click"/>
+                                    </Grid>
                                 </StackPanel>
                             </Border>
 
