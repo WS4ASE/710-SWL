@@ -44,3 +44,7 @@ Desktop.ini
 
 # Build distribution output
 dist/
+
+# Local backup files
+*.bak*
+

@@ -38,6 +38,15 @@ namespace FT710Monitor
         public string CustomSchedulePath { get; set; } = "";
         public string ActiveScheduleMode { get; set; } = "EIBI";
         public string BandBank { get; set; } = "SWL";
+        public bool ShowFullBand { get; set; } = false;
+    }
+
+    public class FavoriteStation
+    {
+        public double FrequencyKhz { get; set; }
+        public string Mode { get; set; } = "AM";
+        public string Name { get; set; } = "";
+        public string Notes { get; set; } = "";
     }
 
     public class ScheduleEntry
@@ -85,6 +94,7 @@ namespace FT710Monitor
         private readonly DispatcherTimer _pollTimer;
         private readonly DispatcherTimer _clockTimer;
         private List<ScheduleEntry> _allEntries = new();
+        private List<FavoriteStation> _favorites = new();
 
         private long _freqAHz = 14_074_000;
         private long _freqBHz = 14_231_000;
@@ -93,6 +103,14 @@ namespace FT710Monitor
         private bool _isVfoBActive = false;
         private double _currentFreqKhz = 14074.0;
         private DateTime _suppressPollUntilUtc = DateTime.MinValue;
+        private int _pollCounter = 0;
+
+        // FT-710 RX control state (synced with radio via CAT)
+        private int _rxAttLevel = 0;     // 0: OFF, 1: 6dB, 2: 12dB, 3: 18dB (RA0x;)
+        private int _rxIpoLevel = 0;     // 0: IPO, 1: AMP1, 2: AMP2 (PA0x;)
+        private bool _rxNbOn = false;    // NB00; / NB01;
+        private bool _rxNrOn = false;    // NR00; / NR01;
+        private int _rxAgcMode = 4;      // 4: AUTO, 1: FAST, 2: MID, 3: SLOW, 0: OFF (GT0x;)
 
         private bool _isInitializing = true;
         private string _savedComPort = "";
@@ -102,6 +120,8 @@ namespace FT710Monitor
         private string _customSchedulePath = "";
         private string _activeScheduleMode = "EIBI";
         private string _activeBandBank = "SWL";
+        private bool _showFullBand = false;
+        private bool _showingFavorites = false;
         private bool _isSwitchingSource = false;
         private bool _isSettingsOpen = false;
 
@@ -115,20 +135,22 @@ namespace FT710Monitor
             "710SWL");
 
         private static readonly string SettingsPath = Path.Combine(AppDataDir, "settings.json");
+        private static readonly string FavoritesPath = Path.Combine(AppDataDir, "favorites.json");
         private static readonly string ScheduleCacheDir = Path.Combine(AppDataDir, "Schedules");
 
         public MainWindow()
         {
             InitializeComponent();
 
-            SharedHttpClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.0 (WS4ASE)");
+            SharedHttpClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.1 (WS4ASE)");
 
             _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _clockTimer.Tick += (_, _) =>
             {
                 DateTime utcNow = DateTime.UtcNow;
                 UtcClockText.Text = $"{utcNow:ddd HH:mm:ss}Z".ToUpperInvariant();
-                UpdateFilteredList();
+                if (!_showingFavorites)
+                    UpdateFilteredList();
             };
             _clockTimer.Start();
 
@@ -137,8 +159,12 @@ namespace FT710Monitor
 
             RefreshComPorts();
             LoadSettings();
+            LoadFavorites();
             ApplyBandBank(_activeBandBank, saveToDisk: false);
             ApplyGridSquare(GridSquareBox.Text, saveToDisk: false, refreshTable: false);
+            UpdateRxButtonsUI();
+            UpdateQuickFilterButtons();
+            ApplyActiveViewTab(showFavorites: false);
             RefreshVfoDisplay();
             _isInitializing = false;
 
@@ -532,6 +558,7 @@ namespace FT710Monitor
                 _customSchedulePath = settings.CustomSchedulePath ?? "";
                 _activeScheduleMode = string.IsNullOrWhiteSpace(settings.ActiveScheduleMode) ? "EIBI" : settings.ActiveScheduleMode;
                 _activeBandBank = string.Equals(settings.BandBank, "HAM", StringComparison.OrdinalIgnoreCase) ? "HAM" : "SWL";
+                _showFullBand = settings.ShowFullBand;
 
                 if (!string.IsNullOrWhiteSpace(settings.ComPort) && PortCombo.Items.Contains(settings.ComPort))
                 {
@@ -598,7 +625,8 @@ namespace FT710Monitor
                     LastEibiModifiedUtc = _lastEibiModifiedUtc,
                     CustomSchedulePath = _customSchedulePath,
                     ActiveScheduleMode = _activeScheduleMode,
-                    BandBank = _activeBandBank
+                    BandBank = _activeBandBank,
+                    ShowFullBand = _showFullBand
                 };
 
                 Directory.CreateDirectory(AppDataDir);
@@ -935,6 +963,7 @@ namespace FT710Monitor
                     RtsEnable = true
                 };
                 _serialPort.Open();
+                _pollCounter = 0;
                 _pollTimer.Start();
 
                 SaveSettings();
@@ -990,9 +1019,28 @@ namespace FT710Monitor
 
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Escape && _isSettingsOpen)
+            if (e.Key == Key.Escape)
             {
-                SetSettingsDrawerOpen(false);
+                if (DirectFreqPanel != null && DirectFreqPanel.Visibility == Visibility.Visible)
+                {
+                    CloseDirectFreqEntry();
+                    e.Handled = true;
+                    return;
+                }
+                if (_isSettingsOpen)
+                {
+                    SetSettingsDrawerOpen(false);
+                    e.Handled = true;
+                    return;
+                }
+            }
+
+            if (e.Key == Key.F &&
+                Keyboard.Modifiers == ModifierKeys.None &&
+                Keyboard.FocusedElement is not TextBox &&
+                !_isSettingsOpen)
+            {
+                OpenDirectFreqEntry();
                 e.Handled = true;
             }
         }
@@ -1038,6 +1086,706 @@ namespace FT710Monitor
                 };
                 SettingsDrawerTransform.BeginAnimation(TranslateTransform.XProperty, slideOut);
             }
+        }
+
+        // =========================================================================
+        // 1. DIRECT FREQUENCY ENTRY
+        // =========================================================================
+
+        private void DirectFreqBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (DirectFreqPanel.Visibility == Visibility.Visible)
+                CloseDirectFreqEntry();
+            else
+                OpenDirectFreqEntry();
+        }
+
+        private void DirectFreqOpen_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            OpenDirectFreqEntry();
+            e.Handled = true;
+        }
+
+        private void FreqDigitsPanel_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ClickCount == 2)
+            {
+                OpenDirectFreqEntry();
+                e.Handled = true;
+            }
+        }
+
+        private void OpenDirectFreqEntry()
+        {
+            long activeHz = _isVfoBActive ? _freqBHz : _freqAHz;
+            DirectFreqBox.Text = (activeHz / 1000.0).ToString("0.###", CultureInfo.InvariantCulture);
+            FreqDigitsPanel.Visibility = Visibility.Hidden;
+            DirectFreqPanel.Visibility = Visibility.Visible;
+            DirectFreqBox.Focus();
+            DirectFreqBox.SelectAll();
+        }
+
+        private void CloseDirectFreqEntry()
+        {
+            DirectFreqPanel.Visibility = Visibility.Collapsed;
+            FreqDigitsPanel.Visibility = Visibility.Visible;
+        }
+
+        private void DirectFreqCancelBtn_Click(object sender, RoutedEventArgs e)
+        {
+            CloseDirectFreqEntry();
+        }
+
+        private void DirectFreqApplyBtn_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyDirectFrequencyInput();
+        }
+
+        private void DirectFreqBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                ApplyDirectFrequencyInput();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape)
+            {
+                CloseDirectFreqEntry();
+                e.Handled = true;
+            }
+        }
+
+        private void ApplyDirectFrequencyInput()
+        {
+            if (!TryParseFrequencyInput(DirectFreqBox.Text, out long freqHz))
+            {
+                StatusText.Text = "Invalid frequency. Enter kHz (e.g. 9420) or MHz (e.g. 9.420 or 7.355.000) between 30 kHz and 75 MHz.";
+                DirectFreqBox.SelectAll();
+                DirectFreqBox.Focus();
+                return;
+            }
+
+            CloseDirectFreqEntry();
+            TuneActiveVfo(freqHz, modeName: null, sourceDescription: "direct entry");
+        }
+
+        private static bool TryParseFrequencyInput(string raw, out long freqHz)
+        {
+            freqHz = 0;
+            if (string.IsNullOrWhiteSpace(raw)) return false;
+
+            string cleaned = raw.Trim().ToLowerInvariant().Replace(",", ".").Replace(" ", "");
+            bool forceMhz = false;
+            bool forceKhz = false;
+            bool forceHz = false;
+
+            if (cleaned.EndsWith("mhz")) { forceMhz = true; cleaned = cleaned[..^3]; }
+            else if (cleaned.EndsWith("khz")) { forceKhz = true; cleaned = cleaned[..^3]; }
+            else if (cleaned.EndsWith("hz")) { forceHz = true; cleaned = cleaned[..^2]; }
+            else if (cleaned.EndsWith("m")) { forceMhz = true; cleaned = cleaned[..^1]; }
+            else if (cleaned.EndsWith("k")) { forceKhz = true; cleaned = cleaned[..^1]; }
+
+            // Handle FT-710 dotted notation such as "7.355.000" or "14.074.500"
+            string[] dotParts = cleaned.Split('.');
+            if (dotParts.Length == 3 &&
+                long.TryParse(dotParts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out long mhzPart) &&
+                long.TryParse(dotParts[1].PadRight(3, '0')[..3], NumberStyles.Integer, CultureInfo.InvariantCulture, out long khzPart) &&
+                long.TryParse(dotParts[2].PadRight(3, '0')[..3], NumberStyles.Integer, CultureInfo.InvariantCulture, out long hzPart))
+            {
+                long candidate = mhzPart * 1_000_000 + khzPart * 1_000 + hzPart;
+                if (candidate >= MinFreqHz && candidate <= MaxFreqHz)
+                {
+                    freqHz = candidate;
+                    return true;
+                }
+                return false;
+            }
+
+            if (!double.TryParse(cleaned, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || value <= 0)
+                return false;
+
+            double hzVal;
+            if (forceHz)
+                hzVal = value;
+            else if (forceMhz)
+                hzVal = value * 1_000_000.0;
+            else if (forceKhz)
+                hzVal = value * 1_000.0;
+            else if (value <= 75.0)
+                hzVal = value * 1_000_000.0; // e.g. 7.355 or 14.074 -> MHz
+            else if (value <= 75_000.0)
+                hzVal = value * 1_000.0;     // e.g. 9420 or 5900.5 -> kHz
+            else
+                hzVal = value;               // raw Hz
+
+            long rounded = (long)Math.Round(hzVal);
+            if (rounded < MinFreqHz || rounded > MaxFreqHz)
+                return false;
+
+            freqHz = rounded;
+            return true;
+        }
+
+        private void TuneActiveVfo(long freqHz, string? modeName, string sourceDescription)
+        {
+            freqHz = Math.Clamp(freqHz, MinFreqHz, MaxFreqHz);
+            string vfoLabel = _isVfoBActive ? "VFO-B" : "VFO-A";
+            char? modeCode = string.IsNullOrWhiteSpace(modeName) ? null : EncodeYaesuMode(modeName);
+
+            if (_isVfoBActive)
+            {
+                _freqBHz = freqHz;
+                if (!string.IsNullOrWhiteSpace(modeName)) _modeB = modeName;
+            }
+            else
+            {
+                _freqAHz = freqHz;
+                if (!string.IsNullOrWhiteSpace(modeName)) _modeA = modeName;
+            }
+
+            if (_serialPort != null && _serialPort.IsOpen)
+            {
+                try
+                {
+                    _suppressPollUntilUtc = DateTime.UtcNow.AddMilliseconds(350);
+                    string freqCmd = _isVfoBActive ? $"FB{freqHz:D9};" : $"FA{freqHz:D9};";
+                    string modeCmd = modeCode.HasValue
+                        ? (_isVfoBActive ? $"MD1{modeCode.Value};" : $"MD0{modeCode.Value};")
+                        : "";
+                    _serialPort.DiscardInBuffer();
+                    _serialPort.Write(freqCmd + modeCmd);
+                    string modeSuffix = string.IsNullOrWhiteSpace(modeName) ? "" : $" {modeName}";
+                    StatusText.Text = $"Tuned {vfoLabel} to {FormatFt710Frequency(freqHz)} MHz{modeSuffix} ({sourceDescription}).";
+                }
+                catch (Exception ex)
+                {
+                    StatusText.Text = $"Failed to tune FT-710: {ex.Message}";
+                }
+            }
+            else
+            {
+                string modeSuffix = string.IsNullOrWhiteSpace(modeName) ? "" : $" {modeName}";
+                StatusText.Text = $"Preview {vfoLabel}: {FormatFt710Frequency(freqHz)} MHz{modeSuffix} ({sourceDescription}) — connect CAT to tune FT-710.";
+            }
+
+            RefreshVfoDisplay();
+        }
+
+        // =========================================================================
+        // 2. FT-710 QUICK RECEIVER CONTROLS (ATT / IPO / NB / DNR / AGC)
+        // =========================================================================
+
+        private void RxAttBtn_Click(object sender, RoutedEventArgs e)
+        {
+            _rxAttLevel = (_rxAttLevel + 1) % 4; // 0: OFF, 1: 6dB, 2: 12dB, 3: 18dB
+            SendRxCatCommand($"RA0{_rxAttLevel};", $"RF Attenuator set to {FormatAttLabel(_rxAttLevel)}");
+            UpdateRxButtonsUI();
+        }
+
+        private void RxIpoBtn_Click(object sender, RoutedEventArgs e)
+        {
+            _rxIpoLevel = (_rxIpoLevel + 1) % 3; // 0: IPO, 1: AMP1, 2: AMP2
+            SendRxCatCommand($"PA0{_rxIpoLevel};", $"Preamp / IPO set to {FormatIpoLabel(_rxIpoLevel)}");
+            UpdateRxButtonsUI();
+        }
+
+        private void RxNbBtn_Click(object sender, RoutedEventArgs e)
+        {
+            _rxNbOn = !_rxNbOn;
+            SendRxCatCommand($"NB0{(_rxNbOn ? 1 : 0)};", $"Noise Blanker {(_rxNbOn ? "ON" : "OFF")}");
+            UpdateRxButtonsUI();
+        }
+
+        private void RxNrBtn_Click(object sender, RoutedEventArgs e)
+        {
+            _rxNrOn = !_rxNrOn;
+            SendRxCatCommand($"NR0{(_rxNrOn ? 1 : 0)};", $"Digital Noise Reduction {(_rxNrOn ? "ON" : "OFF")}");
+            UpdateRxButtonsUI();
+        }
+
+        private void RxAgcBtn_Click(object sender, RoutedEventArgs e)
+        {
+            // Cycle: AUTO (4) -> FAST (1) -> MID (2) -> SLOW (3) -> OFF (0) -> AUTO (4)
+            _rxAgcMode = _rxAgcMode switch
+            {
+                4 => 1,
+                1 => 2,
+                2 => 3,
+                3 => 0,
+                _ => 4
+            };
+            SendRxCatCommand($"GT0{_rxAgcMode};", $"AGC set to {FormatAgcLabel(_rxAgcMode)}");
+            UpdateRxButtonsUI();
+        }
+
+        private void SendRxCatCommand(string catCommand, string actionDescription)
+        {
+            if (_serialPort != null && _serialPort.IsOpen)
+            {
+                try
+                {
+                    _suppressPollUntilUtc = DateTime.UtcNow.AddMilliseconds(350);
+                    _serialPort.DiscardInBuffer();
+                    _serialPort.Write(catCommand);
+                    StatusText.Text = $"FT-710: {actionDescription}.";
+                }
+                catch (Exception ex)
+                {
+                    StatusText.Text = $"RX command failed: {ex.Message}";
+                }
+            }
+            else
+            {
+                StatusText.Text = $"Preview: {actionDescription} — connect CAT to control FT-710.";
+            }
+        }
+
+        private void UpdateRxButtonsUI()
+        {
+            if (RxAttBtn == null) return;
+
+            RxAttValueText.Text = FormatAttLabel(_rxAttLevel);
+            RxIpoValueText.Text = FormatIpoLabel(_rxIpoLevel);
+            RxNbValueText.Text = _rxNbOn ? "ON" : "OFF";
+            RxNrValueText.Text = _rxNrOn ? "ON" : "OFF";
+            RxAgcValueText.Text = FormatAgcLabel(_rxAgcMode);
+
+            ApplyKeyHighlight(RxAttBtn, _rxAttLevel > 0);
+            ApplyKeyHighlight(RxIpoBtn, _rxIpoLevel > 0);
+            ApplyKeyHighlight(RxNbBtn, _rxNbOn);
+            ApplyKeyHighlight(RxNrBtn, _rxNrOn);
+            ApplyKeyHighlight(RxAgcBtn, _rxAgcMode == 0);
+        }
+
+        private static string FormatAttLabel(int level) => level switch
+        {
+            1 => "6dB",
+            2 => "12dB",
+            3 => "18dB",
+            _ => "OFF"
+        };
+
+        private static string FormatIpoLabel(int level) => level switch
+        {
+            1 => "AMP1",
+            2 => "AMP2",
+            _ => "IPO"
+        };
+
+        private static string FormatAgcLabel(int mode) => mode switch
+        {
+            0 => "OFF",
+            1 => "FAST",
+            2 => "MID",
+            3 => "SLOW",
+            _ => "AUTO"
+        };
+
+        private void ReadRxControls()
+        {
+            if (_serialPort == null || !_serialPort.IsOpen) return;
+
+            try
+            {
+                _serialPort.DiscardInBuffer();
+                _serialPort.Write("RA0;PA0;NB0;NR0;GT0;");
+
+                for (int i = 0; i < 5; i++)
+                {
+                    if (_serialPort.BytesToRead == 0)
+                        System.Threading.Thread.Sleep(10);
+
+                    string resp = _serialPort.ReadTo(";");
+                    if (resp.StartsWith("RA0") && resp.Length >= 4 && int.TryParse(resp.Substring(3, 1), out int att))
+                    {
+                        _rxAttLevel = Math.Clamp(att, 0, 3);
+                    }
+                    else if (resp.StartsWith("PA0") && resp.Length >= 4 && int.TryParse(resp.Substring(3, 1), out int ipo))
+                    {
+                        _rxIpoLevel = Math.Clamp(ipo, 0, 2);
+                    }
+                    else if (resp.StartsWith("NB0") && resp.Length >= 4)
+                    {
+                        _rxNbOn = resp[3] != '0';
+                    }
+                    else if (resp.StartsWith("NR0") && resp.Length >= 4)
+                    {
+                        _rxNrOn = resp[3] != '0';
+                    }
+                    else if (resp.StartsWith("GT0") && resp.Length >= 4 && int.TryParse(resp.Substring(3, 1), out int agc))
+                    {
+                        _rxAgcMode = agc >= 4 ? 4 : Math.Clamp(agc, 0, 3);
+                    }
+                }
+
+                UpdateRxButtonsUI();
+            }
+            catch (TimeoutException)
+            {
+            }
+        }
+
+        // =========================================================================
+        // 3. FAVORITE STATIONS, SEARCH, FULL-BAND VIEW & BOTTOM QUICK FILTERS
+        // =========================================================================
+
+        private void LoadFavorites()
+        {
+            try
+            {
+                if (File.Exists(FavoritesPath))
+                {
+                    string json = File.ReadAllText(FavoritesPath);
+                    var loaded = JsonSerializer.Deserialize<List<FavoriteStation>>(json);
+                    if (loaded != null)
+                    {
+                        _favorites = loaded;
+                        return;
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            // Seed helpful default SWL time & frequency reference beacons on first launch
+            _favorites = new List<FavoriteStation>
+            {
+                new() { FrequencyKhz = 5000.0, Mode = "AM", Name = "WWV / WWVH Time Signal", Notes = "Fort Collins CO / Kauai HI — 5 MHz" },
+                new() { FrequencyKhz = 7850.0, Mode = "USB", Name = "CHU Canada Time Signal", Notes = "Ottawa, Canada — 7.850 MHz" },
+                new() { FrequencyKhz = 10000.0, Mode = "AM", Name = "WWV / WWVH Time Signal", Notes = "Fort Collins CO / Kauai HI — 10 MHz" },
+                new() { FrequencyKhz = 15000.0, Mode = "AM", Name = "WWV / WWVH Time Signal", Notes = "Fort Collins CO / Kauai HI — 15 MHz" }
+            };
+            SaveFavorites();
+        }
+
+        private void SaveFavorites()
+        {
+            try
+            {
+                Directory.CreateDirectory(AppDataDir);
+                string json = JsonSerializer.Serialize(_favorites, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(FavoritesPath, json);
+            }
+            catch
+            {
+            }
+        }
+
+        private void TabScheduleBtn_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyActiveViewTab(showFavorites: false);
+        }
+
+        private void TabFavoritesBtn_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyActiveViewTab(showFavorites: true);
+        }
+
+        private void ApplyActiveViewTab(bool showFavorites)
+        {
+            _showingFavorites = showFavorites;
+
+            if (StationsGrid != null && FavoritesGrid != null)
+            {
+                StationsGrid.Visibility = showFavorites ? Visibility.Collapsed : Visibility.Visible;
+                FavoritesGrid.Visibility = showFavorites ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            if (RemoveFavoriteBtn != null)
+                RemoveFavoriteBtn.Visibility = showFavorites ? Visibility.Visible : Visibility.Collapsed;
+
+            if (TabScheduleBtn != null && TabFavoritesBtn != null)
+            {
+                ApplyKeyHighlight(TabScheduleBtn, !showFavorites);
+                ApplyKeyHighlight(TabFavoritesBtn, showFavorites);
+            }
+
+            if (showFavorites)
+                RefreshFavoritesGrid();
+            else
+                UpdateFilteredList();
+        }
+
+        private void RefreshFavoritesGrid()
+        {
+            if (FavoritesGrid == null) return;
+
+            string query = SearchBox?.Text?.Trim() ?? "";
+            var filtered = _favorites
+                .Where(f => string.IsNullOrEmpty(query) ||
+                            f.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                            f.Notes.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                            f.Mode.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                            f.FrequencyKhz.ToString("F1", CultureInfo.InvariantCulture).Contains(query, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(f => f.FrequencyKhz)
+                .ToList();
+
+            FavoritesGrid.ItemsSource = filtered;
+            if (StationCountText != null)
+                StationCountText.Text = $"{filtered.Count} favorite{(filtered.Count == 1 ? "" : "s")}";
+        }
+
+        private void AddFavoriteBtn_Click(object sender, RoutedEventArgs e)
+        {
+            // If a schedule station row is selected while on Schedule tab, save it directly
+            if (!_showingFavorites && StationsGrid.SelectedItem is ScheduleEntry entry)
+            {
+                bool exists = _favorites.Any(f =>
+                    Math.Abs(f.FrequencyKhz - entry.FrequencyKhz) < 0.05 &&
+                    string.Equals(f.Name, entry.StationName, StringComparison.OrdinalIgnoreCase));
+
+                if (exists)
+                {
+                    StatusText.Text = $"{entry.StationName} ({entry.FrequencyKhz:F1} kHz) is already in Favorites.";
+                    return;
+                }
+
+                string notes = string.Join(" | ", new[] { entry.Language, entry.TransmitterSite, entry.TimeWindow }
+                    .Where(s => !string.IsNullOrWhiteSpace(s)));
+
+                _favorites.Add(new FavoriteStation
+                {
+                    FrequencyKhz = entry.FrequencyKhz,
+                    Mode = "AM",
+                    Name = string.IsNullOrWhiteSpace(entry.StationName) ? $"{entry.FrequencyKhz:F1} kHz" : entry.StationName,
+                    Notes = notes
+                });
+                SaveFavorites();
+                StatusText.Text = $"Saved {entry.StationName} ({entry.FrequencyKhz:F1} kHz AM) to Favorites.";
+                return;
+            }
+
+            ShowAddFavoriteDialog();
+        }
+
+        private void ShowAddFavoriteDialog()
+        {
+            long activeHz = _isVfoBActive ? _freqBHz : _freqAHz;
+            string activeMode = _isVfoBActive ? _modeB : _modeA;
+
+            var dlg = new Window
+            {
+                Title = "Save Favorite Station",
+                Width = 420,
+                Height = 250,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                ResizeMode = ResizeMode.NoResize,
+                Background = Brushes.Black,
+                Foreground = Ft710WhiteFg
+            };
+
+            var root = new StackPanel { Margin = new Thickness(16) };
+            root.Children.Add(new TextBlock
+            {
+                Text = $"SAVE FAVORITE ({activeHz / 1000.0:F1} kHz • {activeMode})",
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F88000")),
+                FontWeight = FontWeights.Bold,
+                FontSize = 14,
+                Margin = new Thickness(0, 0, 0, 12)
+            });
+
+            root.Children.Add(new TextBlock { Text = "Station / Bookmark Name:", Foreground = Brushes.LightGray, FontSize = 12, Margin = new Thickness(0, 0, 0, 4) });
+            var nameBox = new TextBox
+            {
+                Text = $"{activeHz / 1000.0:F1} kHz {activeMode}",
+                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#080408")),
+                Foreground = Ft710WhiteFg,
+                CaretBrush = Ft710WhiteFg,
+                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6064F8")),
+                Padding = new Thickness(6, 4, 6, 4),
+                FontSize = 13,
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+            root.Children.Add(nameBox);
+
+            root.Children.Add(new TextBlock { Text = "Notes (optional):", Foreground = Brushes.LightGray, FontSize = 12, Margin = new Thickness(0, 0, 0, 4) });
+            var notesBox = new TextBox
+            {
+                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#080408")),
+                Foreground = Ft710WhiteFg,
+                CaretBrush = Ft710WhiteFg,
+                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#464646")),
+                Padding = new Thickness(6, 4, 6, 4),
+                FontSize = 13,
+                Margin = new Thickness(0, 0, 0, 14)
+            };
+            root.Children.Add(notesBox);
+
+            var btnRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var cancelBtn = new Button { Content = "CANCEL", Width = 90, Margin = new Thickness(0, 0, 8, 0), Style = (Style)FindResource("FtSoftKeyButton"), Padding = new Thickness(10, 5, 10, 5), FontSize = 12.5 };
+            var saveBtn = new Button { Content = "SAVE", Width = 90, Style = (Style)FindResource("FtSoftKeyButton"), Padding = new Thickness(10, 5, 10, 5), FontSize = 12.5, BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6064F8")) };
+
+            cancelBtn.Click += (_, _) => dlg.DialogResult = false;
+            saveBtn.Click += (_, _) => dlg.DialogResult = true;
+            btnRow.Children.Add(cancelBtn);
+            btnRow.Children.Add(saveBtn);
+            root.Children.Add(btnRow);
+
+            dlg.Content = root;
+            dlg.SourceInitialized += (_, _) => ApplyDarkTitleBar(dlg);
+            dlg.Loaded += (_, _) => { nameBox.Focus(); nameBox.SelectAll(); };
+
+            if (dlg.ShowDialog() == true)
+            {
+                string favName = string.IsNullOrWhiteSpace(nameBox.Text) ? $"{activeHz / 1000.0:F1} kHz" : nameBox.Text.Trim();
+                _favorites.Add(new FavoriteStation
+                {
+                    FrequencyKhz = Math.Round(activeHz / 1000.0, 3),
+                    Mode = activeMode,
+                    Name = favName,
+                    Notes = notesBox.Text.Trim()
+                });
+                SaveFavorites();
+                if (_showingFavorites) RefreshFavoritesGrid();
+                StatusText.Text = $"Saved favorite: {favName} ({activeHz / 1000.0:F1} kHz {activeMode}).";
+            }
+        }
+
+        private void RemoveFavoriteBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (FavoritesGrid.SelectedItem is not FavoriteStation fav)
+            {
+                StatusText.Text = "Select a favorite row first to remove it.";
+                return;
+            }
+
+            _favorites.Remove(fav);
+            SaveFavorites();
+            RefreshFavoritesGrid();
+            StatusText.Text = $"Removed favorite: {fav.Name} ({fav.FrequencyKhz:F1} kHz).";
+        }
+
+        private void FavoritesGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (FavoritesGrid.SelectedItem is not FavoriteStation fav) return;
+            DetailCirafText.Text = fav.Mode;
+            DetailRemarksText.Text = string.IsNullOrWhiteSpace(fav.Notes)
+                ? $"{fav.Name} ({fav.FrequencyKhz:F1} kHz {fav.Mode}) — Double-click to tune."
+                : $"{fav.Name} — {fav.Notes}";
+        }
+
+        private void FavoritesGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (FavoritesGrid.SelectedItem is not FavoriteStation fav) return;
+            long freqHz = (long)Math.Round(fav.FrequencyKhz * 1000.0);
+            TuneActiveVfo(freqHz, fav.Mode, fav.Name);
+        }
+
+        private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_isInitializing) return;
+            if (_showingFavorites)
+                RefreshFavoritesGrid();
+            else
+                UpdateFilteredList();
+        }
+
+        private void ClearSearchBtn_Click(object sender, RoutedEventArgs e)
+        {
+            SearchBox.Text = "";
+            SearchBox.Focus();
+        }
+
+        private void FullBandBtn_Click(object sender, RoutedEventArgs e)
+        {
+            _showFullBand = !_showFullBand;
+            if (_showingFavorites && _showFullBand)
+                ApplyActiveViewTab(showFavorites: false);
+
+            SaveSettings();
+            UpdateQuickFilterButtons();
+            UpdateFilteredList();
+        }
+
+        private void QuickSpanBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (ToleranceCombo == null || ToleranceCombo.Items.Count == 0) return;
+            ToleranceCombo.SelectedIndex = (ToleranceCombo.SelectedIndex + 1) % ToleranceCombo.Items.Count;
+        }
+
+        private void QuickAllHoursBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (IgnoreTimeCheck == null) return;
+            IgnoreTimeCheck.IsChecked = !(IgnoreTimeCheck.IsChecked == true);
+        }
+
+        private void UpdateQuickFilterButtons()
+        {
+            if (FullBandBtn != null)
+            {
+                ApplyKeyHighlight(FullBandBtn, _showFullBand);
+            }
+
+            if (QuickSpanBtn != null && ToleranceCombo?.SelectedItem is ComboBoxItem spanItem)
+            {
+                string spanVal = spanItem.Tag?.ToString() ?? "0";
+                QuickSpanBtn.Content = $"SPAN: ±{spanVal} kHz";
+                ApplyKeyHighlight(QuickSpanBtn, spanVal != "0" && !_showFullBand);
+            }
+
+            if (QuickAllHoursBtn != null && IgnoreTimeCheck != null)
+            {
+                bool allHours = IgnoreTimeCheck.IsChecked == true;
+                QuickAllHoursBtn.Content = allHours ? "ALL HOURS" : "UTC: LIVE";
+                if (allHours)
+                {
+                    QuickAllHoursBtn.Background = AmberBankBg;
+                    QuickAllHoursBtn.BorderBrush = AmberBankBorder;
+                    QuickAllHoursBtn.Foreground = Ft710WhiteFg;
+                }
+                else
+                {
+                    ApplyKeyHighlight(QuickAllHoursBtn, isActive: false);
+                }
+            }
+        }
+
+        private bool TryGetActiveBandRange(long activeHz, out double minKhz, out double maxKhz, out string bandLabel)
+        {
+            minKhz = 0;
+            maxKhz = 0;
+            bandLabel = "";
+
+            // Prefer currently selected band bank first, then fall back to the other bank
+            var panels = _activeBandBank == "HAM"
+                ? new[] { HamBandsPanel, SwlBandsPanel }
+                : new[] { SwlBandsPanel, HamBandsPanel };
+
+            foreach (var panel in panels)
+            {
+                if (panel == null) continue;
+                foreach (UIElement child in panel.Children)
+                {
+                    if (child is not Button btn || btn.Tag is not string tag) continue;
+                    string[] parts = tag.Split('|');
+
+                    if (parts[0] == "SWL" && parts.Length >= 5 &&
+                        long.TryParse(parts[2], out long sMin) &&
+                        long.TryParse(parts[3], out long sMax) &&
+                        activeHz >= sMin && activeHz <= sMax)
+                    {
+                        minKhz = sMin / 1000.0;
+                        maxKhz = sMax / 1000.0;
+                        bandLabel = parts[4];
+                        return true;
+                    }
+
+                    if (parts[0] == "HAM" && parts.Length >= 6 && parts[5] != "GEN" &&
+                        long.TryParse(parts[3], out long hMin) &&
+                        long.TryParse(parts[4], out long hMax) &&
+                        activeHz >= hMin && activeHz <= hMax)
+                    {
+                        minKhz = hMin / 1000.0;
+                        maxKhz = hMax / 1000.0;
+                        bandLabel = parts[5];
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         private void SwapVfoBtn_Click(object sender, RoutedEventArgs e)
@@ -1330,46 +2078,8 @@ namespace FT710Monitor
         private void StationsGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
             if (StationsGrid.SelectedItem is not ScheduleEntry entry) return;
-
-            if (_serialPort == null || !_serialPort.IsOpen)
-            {
-                StatusText.Text = $"Connect CAT first to tune {entry.StationName} ({entry.FrequencyKhz:F1} kHz).";
-                return;
-            }
-
-            try
-            {
-                long freqHz = (long)Math.Round(entry.FrequencyKhz * 1000.0);
-                string catCommand = _isVfoBActive
-                    ? $"FB{freqHz:D9};MD15;"
-                    : $"FA{freqHz:D9};MD05;";
-
-                _pollTimer.Stop();
-                _serialPort.DiscardInBuffer();
-                _serialPort.Write(catCommand);
-
-                if (_isVfoBActive)
-                {
-                    _freqBHz = freqHz;
-                    _modeB = "AM";
-                }
-                else
-                {
-                    _freqAHz = freqHz;
-                    _modeA = "AM";
-                }
-
-                RefreshVfoDisplay();
-                _pollTimer.Start();
-
-                string vfoLabel = _isVfoBActive ? "VFO-B" : "VFO-A";
-                StatusText.Text = $"Tuned {vfoLabel} to {entry.FrequencyKhz:F1} kHz AM ({entry.StationName}).";
-            }
-            catch (Exception ex)
-            {
-                _pollTimer.Start();
-                StatusText.Text = $"Failed to tune FT-710: {ex.Message}";
-            }
+            long freqHz = (long)Math.Round(entry.FrequencyKhz * 1000.0);
+            TuneActiveVfo(freqHz, "AM", entry.StationName);
         }
 
         private void PollRadio_Tick(object? sender, EventArgs e)
@@ -1431,6 +2141,12 @@ namespace FT710Monitor
             }
 
             RefreshVfoDisplay();
+
+            _pollCounter++;
+            if (_pollCounter == 1 || _pollCounter % 4 == 0)
+            {
+                ReadRxControls();
+            }
         }
 
         private void UpdateSMeter(int rawValue)
@@ -1605,6 +2321,26 @@ namespace FT710Monitor
             _ => "MODE"
         };
 
+        private static char? EncodeYaesuMode(string modeName) => modeName.Trim().ToUpperInvariant() switch
+        {
+            "LSB" => '1',
+            "USB" => '2',
+            "CW-U" => '3',
+            "FM" => '4',
+            "AM" => '5',
+            "RTTY-L" => '6',
+            "CW-L" => '7',
+            "DATA-L" => '8',
+            "RTTY-U" => '9',
+            "DATA-FM" => 'A',
+            "FM-N" => 'B',
+            "DATA-U" => 'C',
+            "AM-N" => 'D',
+            "PSK" => 'E',
+            "DATA-FM-N" => 'F',
+            _ => null
+        };
+
         private void LoadFileBtn_Click(object sender, RoutedEventArgs e)
         {
             PromptAndLoadCustomFile();
@@ -1643,25 +2379,33 @@ namespace FT710Monitor
 
         private void FilterCriteria_Changed(object sender, RoutedEventArgs e)
         {
+            if (_isInitializing) return;
             SaveSettings();
+            UpdateQuickFilterButtons();
             UpdateFilteredList();
         }
 
         private void UpdateFilteredList()
         {
-            if (_allEntries.Count == 0 || ToleranceCombo == null) return;
+            if (ToleranceCombo == null || ToleranceCombo.SelectedItem is not ComboBoxItem selectedSpan) return;
 
-            double toleranceKhz = double.Parse(((ComboBoxItem)ToleranceCombo.SelectedItem).Tag.ToString()!);
+            if (_allEntries.Count == 0)
+            {
+                StationsGrid.ItemsSource = null;
+                if (!_showingFavorites && StationCountText != null)
+                    StationCountText.Text = "0 stations";
+                return;
+            }
+
+            double toleranceKhz = double.Parse(selectedSpan.Tag?.ToString() ?? "0", CultureInfo.InvariantCulture);
             bool ignoreTimeAndDays = IgnoreTimeCheck.IsChecked == true;
+            string query = SearchBox?.Text?.Trim() ?? "";
 
             DateTime now = DateTime.UtcNow;
             int nowMinutes = now.Hour * 60 + now.Minute;
 
-            var matches = _allEntries.Where(entry =>
+            bool IsActiveNow(ScheduleEntry entry)
             {
-                if (Math.Abs(entry.FrequencyKhz - _currentFreqKhz) > toleranceKhz)
-                    return false;
-
                 if (ignoreTimeAndDays)
                     return true;
 
@@ -1672,12 +2416,64 @@ namespace FT710Monitor
                     return nowMinutes >= entry.StartMinutesUtc && nowMinutes <= entry.EndMinutesUtc;
                 else
                     return nowMinutes >= entry.StartMinutesUtc || nowMinutes <= entry.EndMinutesUtc;
-            })
-            .OrderBy(e => Math.Abs(e.FrequencyKhz - _currentFreqKhz))
-            .ThenBy(e => e.TimeWindow)
-            .ToList();
+            }
+
+            List<ScheduleEntry> matches;
+            string countLabel;
+
+            if (!string.IsNullOrEmpty(query))
+            {
+                matches = _allEntries.Where(entry =>
+                    IsActiveNow(entry) &&
+                    (entry.StationName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                     entry.Language.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                     entry.TargetArea.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                     entry.TransmitterSite.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                     entry.Remarks.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                     entry.FrequencyKhz.ToString("F1", CultureInfo.InvariantCulture).Contains(query, StringComparison.OrdinalIgnoreCase)))
+                    .OrderBy(e => e.FrequencyKhz)
+                    .ThenBy(e => e.TimeWindow)
+                    .ToList();
+
+                countLabel = $"Search: {matches.Count} hit{(matches.Count == 1 ? "" : "s")}";
+            }
+            else if (_showFullBand)
+            {
+                long activeHz = _isVfoBActive ? _freqBHz : _freqAHz;
+                if (!TryGetActiveBandRange(activeHz, out double minKhz, out double maxKhz, out string bandLabel))
+                {
+                    minKhz = Math.Max(0, _currentFreqKhz - 250.0);
+                    maxKhz = _currentFreqKhz + 250.0;
+                    bandLabel = "±250 kHz";
+                }
+
+                matches = _allEntries.Where(entry =>
+                    entry.FrequencyKhz >= minKhz &&
+                    entry.FrequencyKhz <= maxKhz &&
+                    IsActiveNow(entry))
+                    .OrderBy(e => e.FrequencyKhz)
+                    .ThenBy(e => e.TimeWindow)
+                    .ToList();
+
+                string suffix = ignoreTimeAndDays ? "scheduled" : "on air";
+                countLabel = $"{bandLabel}: {matches.Count} {suffix}";
+            }
+            else
+            {
+                matches = _allEntries.Where(entry =>
+                    Math.Abs(entry.FrequencyKhz - _currentFreqKhz) <= toleranceKhz &&
+                    IsActiveNow(entry))
+                    .OrderBy(e => Math.Abs(e.FrequencyKhz - _currentFreqKhz))
+                    .ThenBy(e => e.TimeWindow)
+                    .ToList();
+
+                string suffix = ignoreTimeAndDays ? "scheduled" : "on air";
+                countLabel = $"{matches.Count} {suffix}";
+            }
 
             StationsGrid.ItemsSource = matches;
+            if (!_showingFavorites && StationCountText != null)
+                StationCountText.Text = countLabel;
         }
 
         private static bool IsActiveOnUtcDay(string daysField, DayOfWeek utcDay, bool isEibiFormat)

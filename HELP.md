@@ -17,6 +17,8 @@
 
 * **VFO-A / VFO-B Readouts:** Displays the live frequency and operating mode (`AM`, `USB`, `LSB`, `CW-U`, `CW-L`, `FM`, `DATA-U`, etc.) for both VFOs. The active VFO is highlighted.
 * **Mouse-Wheel Frequency Tuning:** Hover your mouse over any digit in the active VFO frequency readout (`10 MHz` down to `1 Hz`) and move the scroll wheel up or down to tune the FT-710 in that digit's step size.
+* **Direct Frequency Entry (`FREQ` or Press `F`):** Click the `FREQ` button, click the active `VFO-A`/`VFO-B` badge, double-click the frequency digits, or press `F` on your keyboard. Type a frequency in `kHz` (e.g. `9420`), `MHz` (e.g. `9.420`), or FT-710 dotted notation (`7.355.000`), then press `Enter` to tune (`Esc` cancels).
+* **Quick Receiver Controls (`ATT`, `IPO`, `NB`, `DNR`, `AGC`):** Click to cycle RF Attenuator (`OFF`/`6dB`/`12dB`/`18dB`), Preamp (`IPO`/`AMP1`/`AMP2`), Noise Blanker, Digital Noise Reduction, and AGC (`AUTO`/`FAST`/`MID`/`SLOW`/`OFF`). Button states stay synced with your FT-710 over CAT.
 * **Band Buttons (`SWL` / `HAM`):** Switch between Shortwave Broadcast (`MW`, `120m`–`11m`) and FT-710 Amateur (`160m`–`6m`, `GEN`) band buttons. SWL buttons tune the active VFO to the band in `AM`; HAM buttons send the FT-710 `BS` band-select command.
 * **Mode Buttons:** Click any FT-710 operating mode button (`AM`, `AM-N`, `LSB`, `USB`, `CW-U`, `CW-L`, `FM`, `FM-N`, `DATA-U`, `DATA-L`, `RTTY-L`, `RTTY-U`, `DATA-FM`, `PSK`) to change the active VFO's mode immediately.
 * **A/B SWAP:** Swaps `VFO-A` and `VFO-B` directly on the transceiver using the Yaesu `SV;` CAT command.
@@ -26,15 +28,16 @@
 
 ---
 
-## 3. Schedule Filtering & Tuning
+## 3. Schedule Search, Full-Band Browsing & Favorites
 
-* **Frequency Span (`± kHz`):** Filters the schedule around your active VFO frequency:
-  * `± 0 kHz` — Exact frequency match only.
-  * `± 5 kHz` — Shows stations within 5 kHz above or below your tuned frequency (useful for nearby channels or offset carriers).
-  * `± 10 kHz` / `± 25 kHz` — Wider band scanning around your VFO.
-* **Time & Day Filtering:** By default, **710 SWL** shows only broadcasts scheduled to be on the air at the current UTC hour, minute, and day of the week.
-* **ALL HOURS & DAYS:** Check this option to ignore the UTC clock and day filter and view every scheduled broadcast on that frequency across a 24-hour period.
-* **Double-Click to Tune:** Double-click any station row in the schedule grid to set your active VFO to that station's frequency and automatically switch the transceiver mode to `AM`.
+* **Live Search (`SEARCH`):** Type any station name, language, country, target area, remark, or frequency (for example, `BBC`, `Spanish`, or `9420`) to search across the entire schedule database. Click `✕` to clear.
+* **Full-Band View (`FULL BAND`):** Toggle `FULL BAND` on to list every active station across the entire band your VFO is tuned to (for example, all stations on air in `31m`). Toggle it off to return to tuning around your VFO frequency.
+* **Favorite Stations (`★ FAVORITES` / `★ SAVE`):**
+  * Select a row in `SCHEDULE` and click `★ SAVE` to bookmark it in one click, or click `★ SAVE` with no row selected to save your current VFO frequency and mode with a custom name and notes.
+  * Switch to the `★ FAVORITES` tab and double-click any bookmark to tune both frequency and mode on the active VFO.
+  * Select a favorite and click `REMOVE` to delete it. Favorites are stored in `%LocalAppData%\710SWL\favorites.json`.
+* **Bottom Quick Filter Toggles:** Click `SPAN: ±X kHz` on the bottom bar to cycle `±0`, `±5`, `±10`, and `±25 kHz`, or click `UTC: LIVE` / `ALL HOURS` to toggle the live UTC clock filter without opening Settings.
+* **Double-Click to Tune:** Double-click any station row in the schedule grid to tune the active VFO to that station's frequency in `AM` (works in preview mode even before CAT is connected).
 * **Bottom Detail Strip:** Single-click any station row to view full reception target zones, languages, transmitter sites, and complete station remarks.
 
 ---
