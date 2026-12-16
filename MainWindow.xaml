@@ -212,6 +212,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
@@ -369,8 +370,45 @@
             </Grid>
         </Border>
 
-        <!-- ROW 1: FT-710 RX CONTROLS + BAND & MODE QUICK-KEY DECK -->
-        <Border Grid.Row="1" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" CornerRadius="0" Padding="8,5" Margin="0,6,0,6">
+        <!-- ROW 1: FULL-WIDTH SPECTRUM DISPLAY (centered on active VFO, clickable to tune) -->
+        <Border Grid.Row="1" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" CornerRadius="0" Padding="8,5" Margin="0,6,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Spectrum Header: Title + Range Readout + Hover Info + Selectable Span -->
+                <DockPanel Grid.Row="0" Margin="0,0,0,4" LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="SPECTRUM" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBlock x:Name="SpectrumRangeText" Text="14.074 MHz  |  ±100 kHz" Foreground="#E4E4E4" FontFamily="Consolas" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="SpectrumHoverText" Text="" Foreground="#88A4FF" FontFamily="Consolas" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <TextBlock Text="SPAN" Foreground="#E4E4E4" FontWeight="Bold" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <Button x:Name="SpecSpan25Btn" Content="±25k" Tag="25" Style="{StaticResource FtSegmentedKeyButton}" Margin="0" Padding="7,2" FontSize="11" Click="SpectrumSpanBtn_Click"/>
+                        <Button x:Name="SpecSpan50Btn" Content="±50k" Tag="50" Style="{StaticResource FtSegmentedKeyButton}" Padding="7,2" FontSize="11" Click="SpectrumSpanBtn_Click"/>
+                        <Button x:Name="SpecSpan100Btn" Content="±100k" Tag="100" Style="{StaticResource FtSegmentedKeyButton}" Padding="7,2" FontSize="11" Click="SpectrumSpanBtn_Click"/>
+                        <Button x:Name="SpecSpan250Btn" Content="±250k" Tag="250" Style="{StaticResource FtSegmentedKeyButton}" Padding="7,2" FontSize="11" Click="SpectrumSpanBtn_Click"/>
+                        <Button x:Name="SpecSpan500Btn" Content="±500k" Tag="500" Style="{StaticResource FtSegmentedKeyButton}" Padding="7,2" FontSize="11" Click="SpectrumSpanBtn_Click"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- Interactive Spectrum Canvas -->
+                <Border Grid.Row="1" Background="#020308" BorderBrush="#242636" BorderThickness="1">
+                    <Canvas x:Name="SpectrumCanvas" Height="92" ClipToBounds="True" Background="Transparent" Cursor="Cross"
+                            SizeChanged="SpectrumCanvas_SizeChanged"
+                            MouseLeftButtonDown="SpectrumCanvas_MouseLeftButtonDown"
+                            MouseMove="SpectrumCanvas_MouseMove"
+                            MouseLeave="SpectrumCanvas_MouseLeave"/>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- ROW 2: FT-710 RX CONTROLS + BAND & MODE QUICK-KEY DECK -->
+        <Border Grid.Row="2" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" CornerRadius="0" Padding="8,5" Margin="0,6,0,6">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -495,8 +533,8 @@
             </Grid>
         </Border>
 
-        <!-- ROW 2: UNIFIED FT-710 STATUS, QUICK FILTERS & SETTINGS BAR (directly under Modes) -->
-        <Border Grid.Row="2" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" CornerRadius="0" Padding="8,5" Margin="0,0,0,5">
+        <!-- ROW 3: UNIFIED FT-710 STATUS, QUICK FILTERS & SETTINGS BAR (directly under Modes) -->
+        <Border Grid.Row="3" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" CornerRadius="0" Padding="8,5" Margin="0,0,0,5">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -544,8 +582,8 @@
             </Grid>
         </Border>
 
-        <!-- ROW 3: SCHEDULE / FAVORITES / SEARCH / FULL-BAND TOOLBAR -->
-        <Border Grid.Row="3" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" CornerRadius="0" Padding="8,4" Margin="0,0,0,5">
+        <!-- ROW 4: SCHEDULE / FAVORITES / SEARCH / FULL-BAND TOOLBAR -->
+        <Border Grid.Row="4" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" CornerRadius="0" Padding="8,4" Margin="0,0,0,5">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -604,8 +642,8 @@
             </Grid>
         </Border>
 
-        <!-- ROW 4: ACTIVE STATIONS TABLE & FAVORITES TABLE -->
-        <Border Grid.Row="4" Background="#000000" BorderBrush="#2E2E2E" BorderThickness="1">
+        <!-- ROW 5: ACTIVE STATIONS TABLE & FAVORITES TABLE -->
+        <Border Grid.Row="5" Background="#000000" BorderBrush="#2E2E2E" BorderThickness="1">
             <Grid>
                 <DataGrid x:Name="StationsGrid" AutoGenerateColumns="False" IsReadOnly="True"
                           CanUserSortColumns="True"
