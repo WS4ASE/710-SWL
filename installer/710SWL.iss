@@ -2,7 +2,7 @@
 ; Build via: ISCC.exe /DAppVersion=1.3.0 /DSourceDir=..\bin\Release\net10.0-windows\win-x64\publish /DOutputDir=..\dist installer\710SWL.iss
 
 #ifndef AppVersion
-  #define AppVersion "1.3.0"
+  #define AppVersion "1.3.1"
 #endif
 
 #ifndef SourceDir
@@ -29,6 +29,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 LicenseFile=..\LICENSE
+SetupIconFile=..\Assets\710SWL.ico
 OutputDir={#OutputDir}
 OutputBaseFilename=710SWL-v{#AppVersion}-win-x64-Setup
 Compression=lzma2/fast
