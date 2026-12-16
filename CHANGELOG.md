@@ -2,6 +2,14 @@
 
 All notable changes to **710 SWL** will be documented in this file.
 
+## [1.3.3] - 2026-12-16
+
+### Changed
+- **FT-710 Screen-Matched VFO Layout:** Arranged the active VFO mode card and large frequency on the top row, and placed the standby VFO mode badge directly to the left of the standby frequency on the bottom row to match the actual FT-710 display.
+- **Fixed-Width Band & Mode Buttons:** Switched Band and Mode rows from stretching grids to fixed-width buttons so spacing remains consistent when widening the window.
+- **Streamlined Mode Bar:** Removed data modes (`DATA-U`, `DATA-L`, `RTTY-L`, `RTTY-U`, `DATA-FM`, `PSK`) from the Mode bar, keeping voice and CW modes (`AM`, `AM-N`, `LSB`, `USB`, `CW-U`, `CW-L`, `FM`, `FM-N`).
+- **Windows Installer Only:** Standardized releases on the self-contained `.NET 10 LTS` Windows Installer (`Setup.exe` + `.sha256`), dropping the standalone portable ZIP.
+
 ## [1.3.2] - 2026-12-16
 
 ### Changed
