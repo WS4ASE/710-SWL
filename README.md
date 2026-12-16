@@ -21,6 +21,7 @@ Every release bundles **.NET 10 LTS** and ships in two zero-prerequisite formats
 - Slide-out `SETTINGS ☰` drawer with quick `SPAN` and `UTC: LIVE / ALL HOURS` toggles on the bottom status bar
 - Great-circle distance (miles) and short-path beam heading from your Maidenhead grid square
 - Double-click any schedule station or favorite to tune the active VFO
+- Built-in **App Self-Updater** via GitHub Releases with SHA-256 verification (supports both Windows Installer and Standalone Portable ZIP updates)
 
 ## Trademark & Disclaimer
 **710 SWL** is an independent, unofficial hobbyist application. **YAESU** and **FT-710** are trademarks or registered trademarks of **Yaesu Musen Co., Ltd.** This project is not affiliated with, endorsed by, or sponsored by Yaesu Musen Co., Ltd.

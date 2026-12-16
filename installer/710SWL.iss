@@ -59,3 +59,10 @@ Name: "{autodesktop}\710 SWL"; Filename: "{app}\710SWL.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\710SWL.exe"; Description: "{cm:LaunchProgram,710 SWL}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\710SWL.exe"; Flags: nowait skipifnotsilent; Check: ShouldRelaunchAfterSilentUpdate
+
+[Code]
+function ShouldRelaunchAfterSilentUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;

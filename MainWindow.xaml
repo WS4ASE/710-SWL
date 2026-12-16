@@ -603,6 +603,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <!-- Clickable CAT Status Pill (1-click Connect / Disconnect) -->
@@ -637,10 +638,17 @@
                     <TextBlock x:Name="StatusText" Text="Ready." Foreground="#D0D0D0" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </Border>
 
+                <!-- Optional Update Available Badge (shown when a newer GitHub release is available) -->
+                <Button x:Name="AppUpdateBadgeBtn" Grid.Column="6" Content="UPDATE" Visibility="Collapsed"
+                        Style="{StaticResource FtMiniKeyButton}" Padding="10,4" Margin="0,0,6,0"
+                        Background="#2B1600" BorderBrush="#F88000" Foreground="#F88000"
+                        ToolTip="A newer version of 710 SWL is available — click to review and install"
+                        Click="AppUpdateBadgeBtn_Click"/>
+
                 <!-- Settings Slide-Out Toggle Button -->
-                <Button x:Name="SettingsToggleBtn" Grid.Column="6" Content="SETTINGS ☰"
+                <Button x:Name="SettingsToggleBtn" Grid.Column="7" Content="SETTINGS ☰"
                         Style="{StaticResource FtSoftKeyButton}" Padding="14,5" FontSize="12.5"
-                        BorderBrush="#6064F8" ToolTip="Open Settings panel (CAT, Schedule, Span, Grid, About)"
+                        BorderBrush="#6064F8" ToolTip="Open Settings panel (CAT, Schedule, Span, Grid, Updates, About)"
                         Click="SettingsToggleBtn_Click"/>
             </Grid>
         </Border>
@@ -801,8 +809,33 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- Section 4: About -->
-                            <Button x:Name="AboutBtn" Content="ABOUT 710 SWL" Style="{StaticResource FtSoftKeyButton}" Padding="10,7" FontSize="13" Click="AboutBtn_Click"/>
+                            <!-- Section 4: App Updates & About -->
+                            <Border Background="{StaticResource Ft710TileBrush}" BorderBrush="#3E3E3E" BorderThickness="1" CornerRadius="4" Padding="12,10">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,8">
+                                        <TextBlock Text="APP UPDATES &amp; ABOUT" Foreground="#F88000" FontWeight="Bold" FontSize="13" VerticalAlignment="Center" DockPanel.Dock="Left"/>
+                                        <TextBlock x:Name="AppVersionModeText" Text="v1.3.0" Foreground="#9A9A9A" FontFamily="Consolas" FontSize="11.5" VerticalAlignment="Center" DockPanel.Dock="Right"/>
+                                    </DockPanel>
+
+                                    <CheckBox x:Name="AppAutoUpdateCheck" Content="Check for app updates on startup" Foreground="#F8FCF8" FontWeight="Bold" FontSize="12" Margin="0,0,0,10"
+                                              IsChecked="True" Checked="AppAutoUpdateCheck_Changed" Unchecked="AppAutoUpdateCheck_Changed"/>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="CheckAppUpdateBtn" Grid.Column="0" Content="CHECK FOR UPDATES"
+                                                ToolTip="Check GitHub Releases for a newer version of 710 SWL"
+                                                Style="{StaticResource FtSoftKeyButton}" Padding="10,7" FontSize="12.5" Margin="0,0,6,0"
+                                                Click="CheckAppUpdateBtn_Click"/>
+                                        <Button x:Name="AboutBtn" Grid.Column="1" Content="ABOUT"
+                                                ToolTip="About 710 SWL, license, and support"
+                                                Style="{StaticResource FtSoftKeyButton}" Padding="12,7" FontSize="12.5"
+                                                Click="AboutBtn_Click"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>

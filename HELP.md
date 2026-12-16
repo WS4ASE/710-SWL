@@ -62,9 +62,10 @@
 
 ---
 
-## 6. Local Data & File Locations
+## 6. App Updates & Local Data Locations
 
-* **Settings & Cached Schedules:** Stored in `%LocalAppData%\710SWL\`. Deleting this folder resets window preferences and forces a fresh EiBi schedule cache on next launch.
+* **Automatic App Updates:** **710 SWL** checks GitHub Releases automatically on startup (configurable under **SETTINGS ☰ > APP UPDATES & ABOUT**) or whenever you click **CHECK FOR UPDATES**. When a new version is published, **710 SWL** displays the release notes, downloads the matching package for your installation type (**Windows Installer** or **Standalone Portable ZIP**), verifies its **SHA-256** checksum, and upgrades & relaunches automatically while keeping all user data intact.
+* **Settings, Favorites & Cached Schedules:** Stored in `%LocalAppData%\710SWL\`. Deleting this folder resets preferences and forces a fresh schedule cache on next launch.
 
 ---
 
