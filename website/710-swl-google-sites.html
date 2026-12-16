@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>710 SWL — HF Broadcast Schedule &amp; CAT Monitor for the Yaesu FT-710 | WS4ASE</title>
+  <meta name="description" content="710 SWL is a free, open-source Windows desktop HF broadcast schedule browser and live CAT monitor built for the Yaesu FT-710 transceiver by William Everette (WS4ASE).">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Russo+One&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #0b0c0f;
+      --bg-surface: #13151a;
+      --bg-elevated: #1a1d24;
+      --bg-panel-top: #20232b;
+      --bg-panel-bot: #111318;
+      --hairline: rgba(255, 255, 255, 0.085);
+      --hairline-strong: rgba(255, 255, 255, 0.15);
+      --text-primary: #f4f6fa;
+      --text-secondary: #b7becb;
+      --text-muted: #7e8696;
+      --amber: #f88000;
+      --amber-hover: #ff9422;
+      --amber-soft: rgba(248, 128, 0, 0.14);
+      --cobalt: #3b82f6;
+      --cobalt-soft: rgba(59, 130, 246, 0.14);
+      --red: #e53935;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-display: 'Space Grotesk', 'Segoe UI', sans-serif;
+      --font-freq: 'Russo One', 'Impact', sans-serif;
+      --font-mono: 'JetBrains Mono', 'Consolas', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; background-color: var(--bg-base); }
+    body {
+      font-family: var(--font-sans);
+      background:
+        radial-gradient(ellipse 90% 55% at 50% -10%, rgba(59, 130, 246, 0.09), transparent 65%),
+        radial-gradient(ellipse 60% 40% at 85% 5%, rgba(248, 128, 0, 0.055), transparent 60%),
+        var(--bg-base);
+      color: var(--text-primary);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(11, 12, 15, 0.88);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--hairline);
+    }
+    .topbar-inner { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; font-family: var(--font-display); font-weight: 700; font-size: 1.08rem; letter-spacing: -0.02em; }
+    .brand img { width: 34px; height: 34px; border-radius: 7px; display: block; }
+    .brand-tag { font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; color: var(--amber); background: var(--amber-soft); padding: 2px 7px; border-radius: 4px; letter-spacing: 0.03em; }
+    .nav-links { display: flex; align-items: center; gap: 24px; font-size: 0.9rem; font-weight: 500; color: var(--text-secondary); }
+    .nav-links a { transition: color 0.16s ease; }
+    .nav-links a:hover { color: var(--text-primary); }
+    .nav-cta { background: var(--amber); color: #0b0c0f !important; font-weight: 700; font-size: 0.85rem; padding: 8px 15px; border-radius: var(--radius-sm); transition: background 0.16s ease, transform 0.12s ease; }
+    .nav-cta:hover { background: var(--amber-hover); transform: translateY(-1px); }
+
+    .hero { padding: 52px 0 36px; }
+    .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 32px; flex-wrap: wrap; margin-bottom: 34px; }
+    .hero-copy { flex: 1 1 540px; max-width: 660px; }
+    .hero-title-row { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
+    .hero-icon { width: 72px; height: 72px; border-radius: 15px; flex-shrink: 0; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); }
+    h1 { font-family: var(--font-display); font-size: clamp(2.1rem, 4.2vw, 3.05rem); font-weight: 700; line-height: 1.08; letter-spacing: -0.035em; color: var(--text-primary); }
+    .hero-kicker { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 600; color: var(--amber); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px; }
+    .hero-lead { font-size: 1.12rem; color: var(--text-secondary); line-height: 1.6; margin-bottom: 22px; max-width: 600px; }
+    .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; font-family: var(--font-sans); font-weight: 600; font-size: 0.95rem; padding: 12px 22px; border-radius: var(--radius-sm); border: 1px solid transparent; cursor: pointer; transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease; }
+    .btn-primary { background: var(--amber); color: #0b0c0f; font-weight: 700; }
+    .btn-primary:hover { background: var(--amber-hover); transform: translateY(-1px); }
+    .btn-secondary { background: linear-gradient(180deg, var(--bg-panel-top), var(--bg-panel-bot)); color: var(--text-primary); border-color: var(--hairline-strong); }
+    .btn-secondary:hover { border-color: rgba(255, 255, 255, 0.3); background: linear-gradient(180deg, #272b35, #171a22); transform: translateY(-1px); }
+    .hero-meta { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 8px 18px; }
+    .hero-meta span { display: inline-flex; align-items: center; gap: 6px; }
+    .dot-sep { width: 5px; height: 5px; border-radius: 50%; background: var(--amber); display: inline-block; }
+
+    .preview-wrap { background: linear-gradient(180deg, #1b1d23 0%, #0e1014 100%); border: 1px solid var(--hairline-strong); border-radius: var(--radius-lg); overflow: hidden; box-shadow: 0 28px 65px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.07); }
+    .win-titlebar { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; background: #14161b; border-bottom: 1px solid rgba(255, 255, 255, 0.07); font-size: 0.78rem; color: var(--text-secondary); }
+    .win-title-left { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+    .win-title-left img { width: 16px; height: 16px; border-radius: 3px; }
+    .win-hint { font-family: var(--font-mono); font-size: 0.72rem; color: var(--amber); }
+    .rig-panel { background: #040507; padding: 14px 16px; }
+    .rig-display { display: grid; grid-template-columns: 270px 104px 1fr; gap: 14px; align-items: center; padding: 10px 14px; background: #000000; border: 1px solid #24262d; border-radius: 6px; margin-bottom: 10px; }
+    .smeter-box { position: relative; width: 100%; max-width: 270px; }
+    .smeter-svg { width: 100%; height: auto; display: block; }
+    #sim-needle { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); transform-origin: 150px 215px; }
+    .smeter-badge { position: absolute; left: 6px; bottom: 4px; background: #080408; border: 1px solid #6b7280; border-radius: 3px; padding: 1px 7px; font-family: var(--font-mono); font-size: 0.75rem; font-weight: 700; color: var(--amber); }
+    .vfo-modes { display: flex; flex-direction: column; gap: 8px; }
+    .vfo-badge-card { background: #1d1f26; border: 1px solid #383c47; border-radius: 4px; padding: 4px 5px 5px; text-align: center; }
+    .vfo-label { font-size: 0.72rem; font-weight: 700; font-style: italic; color: var(--text-primary); margin-bottom: 3px; }
+    .vfo-label.sub { color: #808898; }
+    .mode-pill { background: linear-gradient(180deg, #4b8dff, #2f6ee8); color: #fff; font-weight: 700; font-size: 0.9rem; padding: 2px 0; border-radius: 3px; letter-spacing: 0.04em; }
+    .mode-pill.sub { background: #233a6e; color: #c8d8f8; font-size: 0.78rem; }
+    .vfo-readout { text-align: right; }
+    .vfo-main-line { display: flex; align-items: baseline; justify-content: flex-end; gap: 12px; }
+    .vfo-active-tag { font-size: 0.75rem; font-weight: 700; font-style: italic; color: var(--cobalt); background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.45); padding: 2px 7px; border-radius: 3px; align-self: center; }
+    .freq-main { font-family: var(--font-freq); font-size: clamp(2rem, 4.2vw, 3.1rem); color: #f8fcf8; letter-spacing: 0.04em; transform: skewX(-11deg); line-height: 1.05; font-variant-numeric: tabular-nums; }
+    .vfo-sub-row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+    .freq-sub { font-family: var(--font-freq); font-size: 1.25rem; color: #7c8494; transform: skewX(-11deg); letter-spacing: 0.03em; }
+    .rig-key { background: linear-gradient(180deg, #32343a 0%, #202126 35%, #141519 100%); color: #f4f6fa; border: 1px solid #444752; border-radius: 4px; font-family: var(--font-sans); font-weight: 700; font-size: 0.74rem; padding: 5px 10px; cursor: pointer; transition: border-color 0.14s ease, background 0.14s ease; }
+    .rig-key:hover { border-color: var(--cobalt); background: linear-gradient(180deg, #393f4f 0%, #232836 100%); }
+    .rig-key.active { background: linear-gradient(180deg, #3b82f6, #2563eb); border-color: #60a5fa; color: #ffffff; }
+    .rig-key.amber-key { border-color: var(--amber); color: var(--amber); }
+    .utc-pill { background: #09070a; border: 1px solid #6b7280; border-radius: 4px; padding: 3px 9px; font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700; color: var(--amber); }
+    .rig-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 7px 10px; background: #0d0e11; border: 1px solid #262932; border-radius: 5px; margin-bottom: 10px; }
+    .band-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .toolbar-label { font-size: 0.72rem; font-weight: 700; color: var(--amber); margin-right: 4px; letter-spacing: 0.04em; }
+    .rig-table-wrap { border: 1px solid #252830; border-radius: 5px; overflow-x: auto; background: #030406; }
+    table.rig-grid { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 680px; }
+    table.rig-grid thead th { background: linear-gradient(180deg, #282a30 0%, #16171b 100%); color: var(--amber); font-weight: 700; text-align: left; padding: 7px 10px; font-size: 0.73rem; letter-spacing: 0.03em; border-bottom: 1px solid #32353f; white-space: nowrap; }
+    table.rig-grid tbody tr { border-bottom: 1px solid #181a20; cursor: pointer; transition: background 0.12s ease; }
+    table.rig-grid tbody tr:nth-child(even) { background: #0b0c10; }
+    table.rig-grid tbody tr:hover { background: #172033; }
+    table.rig-grid tbody tr.selected { background: #22468a; color: #ffffff; }
+    table.rig-grid td { padding: 7px 10px; white-space: nowrap; }
+    table.rig-grid td.mono { font-family: var(--font-mono); font-size: 0.79rem; }
+    .rig-footer-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 9px; padding: 6px 10px; background: #0d0e11; border: 1px solid #262932; border-radius: 5px; font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-secondary); }
+    .cat-live { display: inline-flex; align-items: center; gap: 6px; color: #4ade80; font-weight: 700; }
+    .cat-led { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; display: inline-block; }
+    .preview-caption { text-align: center; font-size: 0.83rem; color: var(--text-muted); margin-top: 12px; }
+
+    section.block { padding: 64px 0; border-top: 1px solid var(--hairline); }
+    .section-eyebrow { font-family: var(--font-mono); font-size: 0.76rem; font-weight: 600; color: var(--amber); letter-spacing: 0.09em; text-transform: uppercase; margin-bottom: 8px; }
+    h2 { font-family: var(--font-display); font-size: clamp(1.55rem, 2.8vw, 2.15rem); font-weight: 700; letter-spacing: -0.025em; line-height: 1.18; margin-bottom: 12px; }
+    .section-intro { color: var(--text-secondary); max-width: 660px; font-size: 1rem; margin-bottom: 32px; }
+
+    .release-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; padding: 12px 16px; background: var(--bg-surface); border: 1px solid var(--hairline); border-radius: var(--radius-md); font-family: var(--font-mono); font-size: 0.82rem; }
+    .release-version-info { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+    .release-ver-tag { color: var(--amber); font-weight: 700; }
+    .release-link { color: var(--cobalt); font-weight: 600; }
+    .release-link:hover { text-decoration: underline; }
+    .download-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    .dl-card { background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%); border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); padding: 26px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+    .dl-card.featured { border-color: rgba(248, 128, 0, 0.42); }
+    .dl-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .dl-card h3 { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .dl-tag { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 8px; border-radius: 4px; }
+    .dl-tag.rec { background: var(--amber-soft); color: var(--amber); }
+    .dl-tag.port { background: var(--cobalt-soft); color: #60a5fa; }
+    .dl-desc { color: var(--text-secondary); font-size: 0.94rem; margin-bottom: 16px; }
+    .dl-list { list-style: none; margin-bottom: 22px; display: flex; flex-direction: column; gap: 7px; font-size: 0.88rem; color: var(--text-secondary); }
+    .dl-list li::before { content: "▸ "; color: var(--amber); font-weight: 700; }
+    .dl-actions { display: flex; flex-direction: column; gap: 9px; }
+    .dl-actions .btn { width: 100%; }
+    .dl-submeta { display: flex; align-items: center; justify-content: space-between; font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted); }
+    .dl-submeta a { color: var(--cobalt); }
+    .dl-submeta a:hover { text-decoration: underline; }
+
+    details.notes-drawer { margin-top: 20px; background: var(--bg-surface); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 14px 18px; }
+    details.notes-drawer summary { cursor: pointer; font-weight: 600; font-size: 0.92rem; color: var(--text-primary); list-style: none; display: flex; align-items: center; justify-content: space-between; }
+    details.notes-drawer summary::-webkit-details-marker { display: none; }
+    details.notes-drawer summary::after { content: "+"; font-family: var(--font-mono); color: var(--amber); font-size: 1.1rem; font-weight: 700; }
+    details.notes-drawer[open] summary::after { content: "−"; }
+    .release-notes-body { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--hairline); font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-secondary); white-space: pre-wrap; line-height: 1.65; }
+
+    .feature-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; }
+    .feature-item { padding-top: 18px; border-top: 1px solid var(--hairline-strong); }
+    .feature-num { font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700; color: var(--amber); margin-bottom: 8px; }
+    .feature-item h3 { font-family: var(--font-display); font-size: 1.18rem; font-weight: 700; letter-spacing: -0.015em; margin-bottom: 8px; }
+    .feature-item p { color: var(--text-secondary); font-size: 0.94rem; }
+    .inline-code { font-family: var(--font-mono); font-size: 0.84em; color: #e2e8f0; background: rgba(255, 255, 255, 0.06); padding: 1px 5px; border-radius: 4px; }
+
+    .steps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-bottom: 28px; }
+    .step-card { background: var(--bg-surface); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 20px; }
+    .step-badge { font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700; color: var(--amber); margin-bottom: 8px; }
+    .step-card h3 { font-family: var(--font-display); font-size: 1.04rem; margin-bottom: 6px; }
+    .step-card p { font-size: 0.9rem; color: var(--text-secondary); }
+    .smartscreen-note { background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.28); border-radius: var(--radius-md); padding: 16px 20px; font-size: 0.9rem; color: var(--text-secondary); }
+    .smartscreen-note strong { color: var(--text-primary); }
+
+    .support-strip { background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%); border: 1px solid var(--hairline-strong); border-radius: var(--radius-lg); padding: 28px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; }
+    .support-text { max-width: 560px; }
+    .support-text h3 { font-family: var(--font-display); font-size: 1.3rem; margin-bottom: 6px; }
+    .support-text p { color: var(--text-secondary); font-size: 0.94rem; }
+    .support-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn-paypal { background: linear-gradient(180deg, #ffd55a, #f3b41b); color: #003087; font-weight: 800; border: 1px solid #ffe48f; }
+    .btn-paypal:hover { background: linear-gradient(180deg, #ffe07d, #ffc439); transform: translateY(-1px); }
+
+    footer { padding: 36px 0 48px; border-top: 1px solid var(--hairline); font-size: 0.84rem; color: var(--text-muted); }
+    .footer-grid { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 20px; margin-bottom: 18px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 18px; }
+    .footer-links a { color: var(--text-secondary); }
+    .footer-links a:hover { color: var(--amber); }
+    .disclaimer { font-size: 0.78rem; color: var(--text-muted); line-height: 1.55; }
+
+    @media (max-width: 860px) {
+      .rig-display { grid-template-columns: 1fr; text-align: center; }
+      .smeter-box { margin: 0 auto; }
+      .vfo-modes { flex-direction: row; justify-content: center; }
+      .vfo-readout, .vfo-main-line, .vfo-sub-row { justify-content: center; text-align: center; }
+      .download-grid, .feature-grid, .steps-grid { grid-template-columns: 1fr; }
+      .nav-links a:not(.nav-cta) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand">
+        <img src="https://raw.githubusercontent.com/WS4ASE/710-SWL/main/Assets/710SWL-512.png" alt="710 SWL App Icon">
+        <span>710 SWL</span>
+        <span class="brand-tag" id="nav-version">v1.3.1</span>
+      </a>
+      <nav class="nav-links" aria-label="Page sections">
+        <a href="#preview">Preview</a>
+        <a href="#download">Download</a>
+        <a href="#features">Features</a>
+        <a href="#quickstart">Quick Start</a>
+        <a href="https://github.com/WS4ASE/710-SWL" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="#download" class="nav-cta">Get 710 SWL</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container">
+        <div class="hero-top">
+          <div class="hero-copy">
+            <div class="hero-title-row">
+              <img class="hero-icon" src="https://raw.githubusercontent.com/WS4ASE/710-SWL/main/Assets/710SWL-512.png" alt="710 SWL Icon">
+              <div>
+                <div class="hero-kicker">WS4ASE Amateur Radio Software</div>
+                <h1>710 SWL</h1>
+              </div>
+            </div>
+            <p class="hero-lead">
+              An HF broadcast schedule browser and live CAT monitor crafted for the Yaesu FT-710. Tune straight from EiBi or ILGRadio schedules, read your live S-meter and VFOs, and calculate great-circle beam headings from your shack grid square.
+            </p>
+            <div class="hero-actions">
+              <a id="hero-dl-btn" class="btn btn-primary" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.1/710SWL-v1.3.1-win-x64-Setup.exe" target="_blank" rel="noopener noreferrer">
+                Download for Windows (<span id="hero-ver-text">v1.3.1</span>)
+              </a>
+              <a class="btn btn-secondary" href="#download">Installer &amp; Portable ZIP</a>
+              <a class="btn btn-secondary" href="https://github.com/WS4ASE/710-SWL" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+            </div>
+            <div class="hero-meta">
+              <span><i class="dot-sep"></i>Windows 10 &amp; 11 (64-bit)</span>
+              <span><i class="dot-sep"></i>.NET 10 LTS Bundled (Zero Prerequisites)</span>
+              <span><i class="dot-sep"></i>Built-In Self-Updater</span>
+              <span><i class="dot-sep"></i>Free &amp; Open Source</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="preview" class="preview-wrap">
+          <div class="win-titlebar">
+            <div class="win-title-left">
+              <img src="https://raw.githubusercontent.com/WS4ASE/710-SWL/main/Assets/710SWL-512.png" alt="">
+              <span id="sim-window-title">710 SWL v1.3.1 // HF Broadcast Schedule &amp; CAT Monitor</span>
+            </div>
+            <span class="win-hint">INTERACTIVE PREVIEW — CLICK A STATION TO TUNE</span>
+          </div>
+
+          <div class="rig-panel">
+            <div class="rig-display">
+              <div class="smeter-box">
+                <svg class="smeter-svg" viewBox="0 0 305 112" aria-label="FT-710 S-Meter">
+                  <path d="M 54,87 A 164,164 0 0 1 153,56" fill="none" stroke="#F8FCF8" stroke-width="2.6"/>
+                  <path d="M 153,56 A 164,164 0 0 1 246,87" fill="none" stroke="#3B82F6" stroke-width="3"/>
+                  <line x1="66" y1="79" x2="61" y2="72" stroke="#F8FCF8" stroke-width="1.6"/>
+                  <line x1="86" y1="69" x2="83" y2="61" stroke="#F8FCF8" stroke-width="1.6"/>
+                  <line x1="108" y1="61" x2="105" y2="53" stroke="#F8FCF8" stroke-width="1.6"/>
+                  <line x1="130" y1="57" x2="129" y2="49" stroke="#F8FCF8" stroke-width="1.6"/>
+                  <line x1="153" y1="56" x2="153" y2="47" stroke="#F8FCF8" stroke-width="2.2"/>
+                  <line x1="187" y1="60" x2="189" y2="52" stroke="#3B82F6" stroke-width="2"/>
+                  <line x1="219" y1="71" x2="223" y2="63" stroke="#3B82F6" stroke-width="2"/>
+                  <line x1="246" y1="87" x2="251" y2="80" stroke="#3B82F6" stroke-width="2"/>
+                  <text x="14" y="61" fill="#F8FCF8" font-weight="700" font-size="19" font-style="italic">S</text>
+                  <text x="50" y="61" fill="#F8FCF8" font-weight="700" font-size="13" font-style="italic">1</text>
+                  <text x="75" y="51" fill="#F8FCF8" font-weight="700" font-size="13" font-style="italic">3</text>
+                  <text x="100" y="44" fill="#F8FCF8" font-weight="700" font-size="13" font-style="italic">5</text>
+                  <text x="125" y="40" fill="#F8FCF8" font-weight="700" font-size="13" font-style="italic">7</text>
+                  <text x="149" y="39" fill="#F8FCF8" font-weight="700" font-size="13" font-style="italic">9</text>
+                  <text x="176" y="43" fill="#3B82F6" font-weight="700" font-size="13" font-style="italic">+20</text>
+                  <text x="213" y="53" fill="#3B82F6" font-weight="700" font-size="13" font-style="italic">+40</text>
+                  <text x="247" y="67" fill="#3B82F6" font-weight="700" font-size="13" font-style="italic">+60</text>
+                  <line id="sim-needle" x1="150" y1="215" x2="150" y2="42" stroke="#E53935" stroke-width="3.6" stroke-linecap="round" style="transform: rotate(6deg);"/>
+                </svg>
+                <div class="smeter-badge" id="sim-smeter-val">S9+10</div>
+              </div>
+
+              <div class="vfo-modes">
+                <div class="vfo-badge-card">
+                  <div class="vfo-label">VFO-A</div>
+                  <div class="mode-pill" id="sim-mode-a">AM</div>
+                </div>
+                <div class="vfo-badge-card" style="background:transparent; border-color:transparent; padding:0;">
+                  <div class="vfo-label sub">VFO-B</div>
+                  <div class="mode-pill sub" id="sim-mode-b">USB</div>
+                </div>
+              </div>
+
+              <div class="vfo-readout">
+                <div class="vfo-main-line">
+                  <span class="vfo-active-tag" id="sim-active-tag">VFO-A</span>
+                  <div class="freq-main" id="sim-freq-a">09.410.000</div>
+                </div>
+                <div class="vfo-sub-row">
+                  <span class="vfo-label sub" style="margin:0;" id="sim-sub-tag">VFO-B</span>
+                  <span class="freq-sub" id="sim-freq-b">14.074.000</span>
+                  <button type="button" class="rig-key" id="sim-swap-btn">A/B SWAP</button>
+                  <span class="utc-pill" id="sim-utc">UTC 00:00:00Z</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="rig-toolbar">
+              <div class="band-group" role="group" aria-label="Shortwave band filter">
+                <span class="toolbar-label">BAND</span>
+                <button type="button" class="rig-key active" data-band="ALL">ALL</button>
+                <button type="button" class="rig-key" data-band="49m">49m</button>
+                <button type="button" class="rig-key" data-band="41m">41m</button>
+                <button type="button" class="rig-key" data-band="31m">31m</button>
+                <button type="button" class="rig-key" data-band="25m">25m</button>
+                <button type="button" class="rig-key" data-band="19m">19m</button>
+              </div>
+              <div class="band-group">
+                <button type="button" class="rig-key amber-key" id="sim-source-btn">SOURCE: ILGRADIO (88k)</button>
+              </div>
+            </div>
+
+            <div class="rig-table-wrap">
+              <table class="rig-grid">
+                <thead>
+                  <tr>
+                    <th>FREQ (kHz)</th>
+                    <th>UTC</th>
+                    <th>STATION / BROADCASTER</th>
+                    <th>LANG</th>
+                    <th>PWR</th>
+                    <th>DIST (mi)</th>
+                    <th>BEAM</th>
+                    <th>SITE / COUNTRY</th>
+                  </tr>
+                </thead>
+                <tbody id="sim-table-body"></tbody>
+              </table>
+            </div>
+
+            <div class="rig-footer-bar">
+              <span class="cat-live"><i class="cat-led"></i>CAT CONNECTED (COM4 · 38400)</span>
+              <span>QTH: FM18 (38.50°N, 77.00°W)</span>
+              <span id="sim-status-msg">Tuned BBC World Service (9410.0 kHz AM)</span>
+            </div>
+          </div>
+        </div>
+        <p class="preview-caption">Interactive front-panel preview — click any station row, band key, SOURCE toggle, or A/B SWAP to experience how 710 SWL controls your FT-710.</p>
+      </div>
+    </section>
+
+    <section id="download" class="block">
+      <div class="container">
+        <div class="section-eyebrow">Download</div>
+        <h2>Zero-Prerequisite Windows Releases</h2>
+        <p class="section-intro">
+          Every build bundles <strong>.NET 10 LTS</strong> and native WPF libraries into a single self-contained package — no separate runtime download required. Both editions check GitHub Releases automatically and verify SHA-256 checksums before updating.
+        </p>
+
+        <div class="release-bar">
+          <div class="release-version-info">
+            <span>LATEST RELEASE: <strong class="release-ver-tag" id="dl-version-tag">v1.3.1</strong></span>
+            <span id="dl-published-date">Windows 10 / 11 (x64)</span>
+          </div>
+          <a id="dl-all-releases-link" class="release-link" href="https://github.com/WS4ASE/710-SWL/releases/latest" target="_blank" rel="noopener noreferrer">
+            View Release on GitHub ↗
+          </a>
+        </div>
+
+        <div class="download-grid">
+          <article class="dl-card featured">
+            <div>
+              <div class="dl-header">
+                <h3>Windows Installer</h3>
+                <span class="dl-tag rec">Recommended</span>
+              </div>
+              <p class="dl-desc">Standard per-user Windows setup with Start Menu and optional Desktop shortcuts — installs cleanly without an Administrator UAC prompt.</p>
+              <ul class="dl-list">
+                <li>Self-contained .NET 10 LTS runtime included</li>
+                <li>Silent in-app self-updates with automatic relaunch</li>
+                <li>Clean uninstall via Windows <em>Installed Apps</em></li>
+                <li>Preserves settings &amp; favorites in <span class="inline-code">%LocalAppData%\710SWL</span></li>
+              </ul>
+            </div>
+            <div class="dl-actions">
+              <a id="dl-setup-btn" class="btn btn-primary" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.1/710SWL-v1.3.1-win-x64-Setup.exe" target="_blank" rel="noopener noreferrer">Download Setup.exe</a>
+              <div class="dl-submeta">
+                <span id="dl-setup-meta">710SWL-v1.3.1-win-x64-Setup.exe · ~59 MB</span>
+                <a id="dl-setup-sha" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.1/710SWL-v1.3.1-win-x64-Setup.exe.sha256" target="_blank" rel="noopener noreferrer">SHA-256</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="dl-card">
+            <div>
+              <div class="dl-header">
+                <h3>Standalone Portable ZIP</h3>
+                <span class="dl-tag port">No Install</span>
+              </div>
+              <p class="dl-desc">Unzip into any folder or USB drive and launch <span class="inline-code">710SWL.exe</span> directly — ideal for field/POTA laptops or portable shack setups.</p>
+              <ul class="dl-list">
+                <li>Single compressed executable, zero loose DLLs</li>
+                <li>Self-contained .NET 10 LTS runtime included</li>
+                <li>Built-in portable self-updater swaps &amp; relaunches</li>
+                <li>Includes README, User Guide, Changelog &amp; License</li>
+              </ul>
+            </div>
+            <div class="dl-actions">
+              <a id="dl-zip-btn" class="btn btn-secondary" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.1/710SWL-v1.3.1-win-x64-standalone.zip" target="_blank" rel="noopener noreferrer">Download Standalone ZIP</a>
+              <div class="dl-submeta">
+                <span id="dl-zip-meta">710SWL-v1.3.1-win-x64-standalone.zip · ~57 MB</span>
+                <a id="dl-zip-sha" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.1/710SWL-v1.3.1-win-x64-standalone.zip.sha256" target="_blank" rel="noopener noreferrer">SHA-256</a>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <details class="notes-drawer">
+          <summary>What's New in <span id="notes-ver-label">v1.3.1</span> (Release Notes)</summary>
+          <div class="release-notes-body" id="dl-release-notes">Loading latest release notes from GitHub…</div>
+        </details>
+      </div>
+    </section>
+
+    <section id="features" class="block">
+      <div class="container">
+        <div class="section-eyebrow">Capabilities</div>
+        <h2>Built Around the Yaesu FT-710 Workflow</h2>
+        <p class="section-intro">Designed to look and feel like an extension of the FT-710 front panel while keeping the full shortwave broadcast world one double-click away.</p>
+        <div class="feature-grid">
+          <div class="feature-item">
+            <div class="feature-num">01 / LIVE CAT TELEMETRY &amp; CONTROL</div>
+            <h3>Bi-Directional Yaesu FT-710 Interface</h3>
+            <p>Reads live <span class="inline-code">VFO-A</span> / <span class="inline-code">VFO-B</span> frequency and mode, calibrated <span class="inline-code">S1–S9 +60 dB</span> S-meter (<span class="inline-code">SM0;</span>), and syncs <span class="inline-code">ATT</span>, <span class="inline-code">IPO/AMP</span>, <span class="inline-code">NB</span>, <span class="inline-code">DNR</span>, and <span class="inline-code">AGC</span>. Scroll any frequency digit from 10 MHz down to 1 Hz, press <span class="inline-code">F</span> for direct entry, or click <span class="inline-code">A/B SWAP</span> (<span class="inline-code">SV;</span>).</p>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">02 / EIBI &amp; ILGRADIO SCHEDULES</div>
+            <h3>Built-In EiBi + Full ILGRadio Auto-Download</h3>
+            <p>Ships with an embedded EiBi schedule that checks <span class="inline-code">eibispace.de</span> automatically for seasonal and weekly updates. Toggle in one click to <strong>ILGRadio</strong> (<span class="inline-code">.csv</span>, <span class="inline-code">.txt</span>, <span class="inline-code">.dbf</span>, or <span class="inline-code">.zip</span>) — subscribers can configure one-click automatic downloads (Editions A, B, or N) with local Windows DPAPI-encrypted credentials.</p>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">03 / PATH GEOMETRY &amp; BROWSING</div>
+            <h3>Great-Circle Distance, Beam Heading &amp; Favorites</h3>
+            <p>Enter your 4-, 6-, or 8-character Maidenhead grid square to compute distance (miles) and short-path compass bearing to transmitter sites. Search live by station, language, country, or target area, inspect an entire broadcast band with <span class="inline-code">FULL BAND</span>, and save stations to <span class="inline-code">★ FAVORITES</span>.</p>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">04 / SELF-CONTAINED &amp; SELF-UPDATING</div>
+            <h3>Install Once, Stay Current Automatically</h3>
+            <p>Bundles <strong>.NET 10 LTS</strong> (supported through November 2028) and checks GitHub Releases automatically on startup or on demand under <strong>SETTINGS ☰</strong>. Every update is verified against its published <strong>SHA-256</strong> checksum before installing while preserving your preferences and bookmarks.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart" class="block">
+      <div class="container">
+        <div class="section-eyebrow">Quick Start</div>
+        <h2>On the Air in Under Two Minutes</h2>
+        <p class="section-intro">Works standalone for offline schedule browsing, or connected over USB CAT for live FT-710 control.</p>
+        <div class="steps-grid">
+          <div class="step-card">
+            <div class="step-badge">STEP 01</div>
+            <h3>Install or Unzip</h3>
+            <p>Run <span class="inline-code">710SWL-Setup.exe</span> (no admin prompt) or extract the portable ZIP. Ensure the official Yaesu USB Virtual COM Port driver is installed for live CAT.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-badge">STEP 02</div>
+            <h3>Select Enhanced COM Port</h3>
+            <p>Open <strong>SETTINGS ☰</strong>, pick your FT-710 <strong>Enhanced COM Port</strong> at <span class="inline-code">38400</span> bps (default FT-710 CAT rate), enter your Maidenhead grid square, and click <strong>CONNECT CAT</strong>.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-badge">STEP 03</div>
+            <h3>Tune &amp; Explore</h3>
+            <p>Spin the FT-710 dial to see who is broadcasting live in UTC right now, or double-click any schedule entry or favorite to tune the radio automatically.</p>
+          </div>
+        </div>
+        <div class="smartscreen-note">
+          <strong>Windows SmartScreen Note:</strong> Because 710 SWL is a free, community amateur-radio utility without a commercial code-signing certificate, Windows SmartScreen may display <em>"Windows protected your PC"</em> on first launch. Click <strong>More info → Run anyway</strong>. Every official release binary is compiled transparently on GitHub Actions directly from public source code and verified with SHA-256 checksums.
+        </div>
+      </div>
+    </section>
+
+    <section id="support" class="block">
+      <div class="container">
+        <div class="support-strip">
+          <div class="support-text">
+            <h3>Enjoying 710 SWL in the Shack?</h3>
+            <p>710 SWL is free and open-source software by <strong>William Everette (WS4ASE)</strong>. Bug reports, feature ideas, and optional donations help support future updates. 73!</p>
+          </div>
+          <div class="support-actions">
+            <a class="btn btn-paypal" href="https://www.paypal.com/donate/?business=23XBZKU3E26WQ&no_recurring=0&item_name=Enjoying+710+SWL?+It+is+free+to+use%E2%80%94optional+donations+help+support+future+updates.+73%21&currency_code=USD" target="_blank" rel="noopener noreferrer">♥ Donate with PayPal</a>
+            <a class="btn btn-secondary" href="https://github.com/WS4ASE/710-SWL/blob/main/HELP.md" target="_blank" rel="noopener noreferrer">User Guide</a>
+            <a class="btn btn-secondary" href="https://github.com/WS4ASE/710-SWL/issues" target="_blank" rel="noopener noreferrer">Report an Issue</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <strong style="color: var(--text-primary);">710 SWL</strong> · Developed by William Everette (<a href="https://www.ws4ase.com" target="_blank" rel="noopener noreferrer" style="color: var(--amber);">WS4ASE</a>) ·
+          <a href="mailto:ws4ase@gmail.com?subject=710%20SWL" style="color: var(--text-secondary);">ws4ase@gmail.com</a>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/WS4ASE/710-SWL" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/WS4ASE/710-SWL/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+          <a href="https://github.com/WS4ASE/710-SWL/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
+          <a href="http://www.eibispace.de/" target="_blank" rel="noopener noreferrer">EiBi Schedules</a>
+          <a href="https://www.ilgradio.com/password-order/" target="_blank" rel="noopener noreferrer">ILGRadio</a>
+        </div>
+      </div>
+      <p class="disclaimer">
+        Trademark Notice: 710 SWL is an independent, unofficial hobbyist application. YAESU and FT-710 are trademarks or registered trademarks of Yaesu Musen Co., Ltd. This project is not affiliated with, endorsed by, or sponsored by Yaesu Musen Co., Ltd. Default schedule data courtesy of EiBi (eibispace.de). Provided "AS-IS" without warranty of any kind.
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const stations = [
+        { band: '49m', freq: '05.950.000', khz: '5950.0', mode: 'AM', utc: '0000-0400', name: "WRMI Radio Miami Int'l", lang: 'EN', pwr: '100', dist: '785 mi', beam: '194°', site: 'Okeechobee, FL (USA)', sLabel: 'S9+20', angle: 12 },
+        { band: '41m', freq: '07.850.000', khz: '7850.0', mode: 'AM', utc: '0000-2400', name: 'CHU Time Signal', lang: 'EN/FR', pwr: '10', dist: '478 mi', beam: '11°', site: 'Ottawa, ON (CAN)', sLabel: 'S9+10', angle: 6 },
+        { band: '31m', freq: '09.410.000', khz: '9410.0', mode: 'AM', utc: '0400-0600', name: 'BBC World Service', lang: 'EN', pwr: '250', dist: '3,690 mi', beam: '51°', site: 'Woofferton (GBR)', sLabel: 'S9+10', angle: 6 },
+        { band: '31m', freq: '09.955.000', khz: '9955.0', mode: 'AM', utc: '0000-2400', name: 'WRMI System 2', lang: 'EN', pwr: '100', dist: '785 mi', beam: '194°', site: 'Okeechobee, FL (USA)', sLabel: 'S9+30', angle: 18 },
+        { band: '25m', freq: '11.725.000', khz: '11725.0', mode: 'AM', utc: '0559-0958', name: 'RNZ Pacific', lang: 'EN', pwr: '100', dist: '8,860 mi', beam: '242°', site: 'Rangitaiki (NZL)', sLabel: 'S7', angle: -10 },
+        { band: '19m', freq: '15.000.000', khz: '15000.0', mode: 'AM', utc: '0000-2400', name: 'WWV Standard Time', lang: 'EN', pwr: '10', dist: '1,480 mi', beam: '282°', site: 'Fort Collins, CO (USA)', sLabel: 'S9+20', angle: 13 }
+      ];
+      let activeBand = 'ALL', selectedFreq = '09.410.000', vfoA = { freq: '09.410.000', mode: 'AM' }, vfoB = { freq: '14.074.000', mode: 'USB' }, vfoBActive = false, sourceIsIlg = true;
+      const tbody = document.getElementById('sim-table-body'), freqAEl = document.getElementById('sim-freq-a'), freqBEl = document.getElementById('sim-freq-b'), modeAEl = document.getElementById('sim-mode-a'), modeBEl = document.getElementById('sim-mode-b'), activeTagEl = document.getElementById('sim-active-tag'), subTagEl = document.getElementById('sim-sub-tag'), needleEl = document.getElementById('sim-needle'), smeterValEl = document.getElementById('sim-smeter-val'), statusMsgEl = document.getElementById('sim-status-msg');
+
+      function updateVfoUI() {
+        const active = vfoBActive ? vfoB : vfoA, sub = vfoBActive ? vfoA : vfoB;
+        freqAEl.textContent = active.freq; freqBEl.textContent = sub.freq;
+        modeAEl.textContent = vfoA.mode; modeBEl.textContent = vfoB.mode;
+        activeTagEl.textContent = vfoBActive ? 'VFO-B' : 'VFO-A';
+        subTagEl.textContent = vfoBActive ? 'VFO-A' : 'VFO-B';
+      }
+      function renderTable() {
+        tbody.innerHTML = '';
+        (activeBand === 'ALL' ? stations : stations.filter(s => s.band === activeBand)).forEach(st => {
+          const tr = document.createElement('tr');
+          if (st.freq === selectedFreq) tr.classList.add('selected');
+          tr.innerHTML = '<td class="mono">' + st.khz + '</td><td class="mono">' + st.utc + '</td><td><strong>' + st.name + '</strong></td><td>' + st.lang + '</td><td class="mono">' + st.pwr + '</td><td class="mono">' + st.dist + '</td><td class="mono">' + st.beam + '</td><td>' + st.site + '</td>';
+          tr.addEventListener('click', function () {
+            selectedFreq = st.freq;
+            if (vfoBActive) vfoB = { freq: st.freq, mode: st.mode }; else vfoA = { freq: st.freq, mode: st.mode };
+            needleEl.style.transform = 'rotate(' + st.angle + 'deg)';
+            smeterValEl.textContent = st.sLabel;
+            statusMsgEl.textContent = 'Tuned ' + st.name + ' (' + st.khz + ' kHz ' + st.mode + ') — ' + st.dist + ' @ ' + st.beam;
+            updateVfoUI(); renderTable();
+          });
+          tbody.appendChild(tr);
+        });
+      }
+      document.querySelectorAll('[data-band]').forEach(btn => btn.addEventListener('click', function () {
+        activeBand = this.getAttribute('data-band');
+        document.querySelectorAll('[data-band]').forEach(b => b.classList.remove('active'));
+        this.classList.add('active'); renderTable();
+      }));
+      document.getElementById('sim-swap-btn').addEventListener('click', function () {
+        vfoBActive = !vfoBActive; updateVfoUI(); statusMsgEl.textContent = 'Swapped active VFO (CAT: SV;)';
+      });
+      const srcBtn = document.getElementById('sim-source-btn');
+      srcBtn.addEventListener('click', function () {
+        sourceIsIlg = !sourceIsIlg;
+        srcBtn.textContent = sourceIsIlg ? 'SOURCE: ILGRADIO (88k)' : 'SOURCE: EIBI (BUILT-IN)';
+        statusMsgEl.textContent = sourceIsIlg ? 'Active schedule: ILGRadio (Version A, 88,121 entries)' : 'Active schedule: EiBi (auto-updated from eibispace.de)';
+      });
+      function tickClock() {
+        const now = new Date(), days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'], pad = n => String(n).padStart(2, '0');
+        document.getElementById('sim-utc').textContent = days[now.getUTCDay()] + ' ' + pad(now.getUTCHours()) + ':' + pad(now.getUTCMinutes()) + ':' + pad(now.getUTCSeconds()) + 'Z';
+      }
+      tickClock(); setInterval(tickClock, 1000); updateVfoUI(); renderTable();
+
+      fetch('https://api.github.com/repos/WS4ASE/710-SWL/releases/latest', { headers: { 'Accept': 'application/vnd.github+json' } })
+        .then(r => r.ok ? r.json() : Promise.reject(r.status))
+        .then(rel => {
+          if (!rel || !rel.tag_name || !Array.isArray(rel.assets)) return;
+          const tag = rel.tag_name, mb = b => b ? (b / 1048576).toFixed(1) + ' MB' : '';
+          const setup = rel.assets.find(a => /-win-x64-Setup\.exe$/i.test(a.name));
+          const setupSha = setup && rel.assets.find(a => a.name.toLowerCase() === (setup.name + '.sha256').toLowerCase());
+          const zip = rel.assets.find(a => /-win-x64-standalone\.zip$/i.test(a.name)) || rel.assets.find(a => /-win-x64\.zip$/i.test(a.name));
+          const zipSha = zip && rel.assets.find(a => a.name.toLowerCase() === (zip.name + '.sha256').toLowerCase());
+          document.getElementById('nav-version').textContent = tag;
+          document.getElementById('hero-ver-text').textContent = tag;
+          document.getElementById('dl-version-tag').textContent = tag;
+          document.getElementById('notes-ver-label').textContent = tag;
+          document.getElementById('sim-window-title').textContent = '710 SWL ' + tag + ' // HF Broadcast Schedule & CAT Monitor';
+          if (rel.published_at) {
+            const d = new Date(rel.published_at);
+            document.getElementById('dl-published-date').textContent = 'Released ' + d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) + ' · Windows 10 / 11 (x64)';
+          }
+          if (rel.html_url) document.getElementById('dl-all-releases-link').href = rel.html_url;
+          if (setup) {
+            document.getElementById('hero-dl-btn').href = setup.browser_download_url;
+            document.getElementById('dl-setup-btn').href = setup.browser_download_url;
+            document.getElementById('dl-setup-meta').textContent = setup.name + ' · ' + mb(setup.size);
+          }
+          if (setupSha) document.getElementById('dl-setup-sha').href = setupSha.browser_download_url;
+          if (zip) {
+            document.getElementById('dl-zip-btn').href = zip.browser_download_url;
+            document.getElementById('dl-zip-meta').textContent = zip.name + ' · ' + mb(zip.size);
+          }
+          if (zipSha) document.getElementById('dl-zip-sha').href = zipSha.browser_download_url;
+          if (rel.body) document.getElementById('dl-release-notes').textContent = rel.body.trim();
+        })
+        .catch(() => { document.getElementById('dl-release-notes').textContent = 'See https://github.com/WS4ASE/710-SWL/releases for full release notes.'; });
+    })();
+  </script>
+</body>
+</html>

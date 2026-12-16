@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>710 SWL Download Widget</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: transparent;
+      color: #f4f6fa;
+      padding: 6px;
+    }
+    .widget {
+      background: linear-gradient(180deg, #1b1e25 0%, #111318 100%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 20px 22px;
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.08rem;
+    }
+    .ver {
+      font-family: Consolas, monospace;
+      font-size: 0.78rem;
+      color: #f88000;
+      background: rgba(248, 128, 0, 0.14);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .meta {
+      font-size: 0.82rem;
+      color: #9ba3b4;
+    }
+    .btns {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .btn {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      padding: 12px 16px;
+      border-radius: 7px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      transition: opacity 0.15s ease;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn-primary {
+      background: #f88000;
+      color: #0b0c0f;
+    }
+    .btn-secondary {
+      background: #232732;
+      color: #f4f6fa;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .sub {
+      display: block;
+      font-weight: 500;
+      font-size: 0.75rem;
+      margin-top: 3px;
+      opacity: 0.85;
+    }
+    .foot {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: #8b93a4;
+    }
+    .foot a {
+      color: #60a5fa;
+      text-decoration: none;
+    }
+    .foot a:hover { text-decoration: underline; }
+    @media (max-width: 540px) {
+      .btns { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="widget">
+    <div class="top">
+      <div class="title">
+        <span>Download 710 SWL</span>
+        <span class="ver" id="w-ver">v1.3.1</span>
+      </div>
+      <div class="meta" id="w-meta">Windows 10 / 11 (x64) · .NET 10 LTS Bundled</div>
+    </div>
+    <div class="btns">
+      <a id="w-setup" class="btn btn-primary" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.1/710SWL-v1.3.1-win-x64-Setup.exe" target="_blank" rel="noopener noreferrer">
+        Windows Installer (Setup.exe)
+        <span class="sub" id="w-setup-sub">Recommended · Per-user, no admin prompt</span>
+      </a>
+      <a id="w-zip" class="btn btn-secondary" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.1/710SWL-v1.3.1-win-x64-standalone.zip" target="_blank" rel="noopener noreferrer">
+        Standalone Portable ZIP
+        <span class="sub" id="w-zip-sub">No install · Unzip and run 710SWL.exe</span>
+      </a>
+    </div>
+    <div class="foot">
+      <span>Built-in SHA-256 self-updater · Free &amp; Open Source</span>
+      <span>
+        <a id="w-rel" href="https://github.com/WS4ASE/710-SWL/releases/latest" target="_blank" rel="noopener noreferrer">Release Notes &amp; SHA-256</a>
+        ·
+        <a href="https://github.com/WS4ASE/710-SWL/blob/main/HELP.md" target="_blank" rel="noopener noreferrer">User Guide</a>
+      </span>
+    </div>
+  </div>
+  <script>
+    fetch('https://api.github.com/repos/WS4ASE/710-SWL/releases/latest', { headers: { 'Accept': 'application/vnd.github+json' } })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(rel => {
+        if (!rel || !rel.tag_name || !Array.isArray(rel.assets)) return;
+        const mb = b => b ? (b / 1048576).toFixed(1) + ' MB' : '';
+        const setup = rel.assets.find(a => /-win-x64-Setup\.exe$/i.test(a.name));
+        const zip = rel.assets.find(a => /-win-x64-standalone\.zip$/i.test(a.name));
+        document.getElementById('w-ver').textContent = rel.tag_name;
+        if (rel.html_url) document.getElementById('w-rel').href = rel.html_url;
+        if (setup) {
+          document.getElementById('w-setup').href = setup.browser_download_url;
+          document.getElementById('w-setup-sub').textContent = 'Recommended · ' + mb(setup.size);
+        }
+        if (zip) {
+          document.getElementById('w-zip').href = zip.browser_download_url;
+          document.getElementById('w-zip-sub').textContent = 'No install · ' + mb(zip.size);
+        }
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>
