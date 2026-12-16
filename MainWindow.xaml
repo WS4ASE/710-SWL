@@ -267,28 +267,35 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Top Row: Active VFO Mode Card + Large Slanted Frequency -->
+                    <!-- Top Row: Day/Time (Left) + Active VFO Mode Card next to Large Slanted Frequency (Right) -->
                     <Grid Grid.Row="0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border Grid.Column="0" Background="#303030" BorderBrush="#464646" BorderThickness="1" CornerRadius="4"
-                                Padding="5,2,5,4" VerticalAlignment="Center" Margin="0,0,18,0"
-                                Cursor="Hand" ToolTip="Click to switch Active VFO-A / VFO-B on FT-710 (CAT: SV;)" MouseLeftButtonDown="ActiveVfoCard_MouseDown">
-                            <StackPanel>
-                                <TextBlock x:Name="VfoALabelText" Text="VFO-A" Foreground="#F8FCF8" FontWeight="Bold" FontStyle="Italic" FontSize="14" HorizontalAlignment="Center" Margin="0,0,0,2"/>
-                                <Border x:Name="VfoAModeBorder" Background="{StaticResource Ft710BlueBadgeBrush}" CornerRadius="3" Width="90" Padding="0,2">
-                                    <TextBlock x:Name="ModeBadgeText" Text="USB" Foreground="#F8FCF8" FontWeight="Bold" FontSize="17" HorizontalAlignment="Center"/>
-                                </Border>
-                            </StackPanel>
+                        <!-- Day / Time in its own area between S-Meter and VFO Indicator -->
+                        <Border Grid.Column="0" Background="#080408" BorderBrush="#343434" BorderThickness="1" CornerRadius="0"
+                                Padding="10,5" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="4,0,12,0">
+                            <TextBlock x:Name="UtcClockText" Text="MON 00:00:00Z" Foreground="#E4E4E4" FontFamily="Consolas" FontSize="13" FontWeight="Bold"/>
                         </Border>
 
-                        <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0">
-                            <!-- Interactive Scroll-Wheel Digits (double-click to type a frequency) -->
-                            <StackPanel x:Name="FreqDigitsPanel" Orientation="Horizontal" HorizontalAlignment="Right"
-                                        MouseLeftButtonDown="FreqDigitsPanel_MouseLeftButtonDown">
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0">
+                            <Border Background="#303030" BorderBrush="#464646" BorderThickness="1" CornerRadius="4"
+                                    Padding="5,2,5,4" VerticalAlignment="Center" Margin="0,0,14,0"
+                                    Cursor="Hand" ToolTip="Click to switch Active VFO-A / VFO-B on FT-710 (CAT: SV;)" MouseLeftButtonDown="ActiveVfoCard_MouseDown">
+                                <StackPanel>
+                                    <TextBlock x:Name="VfoALabelText" Text="VFO-A" Foreground="#F8FCF8" FontWeight="Bold" FontStyle="Italic" FontSize="14" HorizontalAlignment="Center" Margin="0,0,0,2"/>
+                                    <Border x:Name="VfoAModeBorder" Background="{StaticResource Ft710BlueBadgeBrush}" CornerRadius="3" Width="90" Padding="0,2">
+                                        <TextBlock x:Name="ModeBadgeText" Text="USB" Foreground="#F8FCF8" FontWeight="Bold" FontSize="17" HorizontalAlignment="Center"/>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <Grid VerticalAlignment="Center">
+                                <!-- Interactive Scroll-Wheel Digits (double-click to type a frequency) -->
+                                <StackPanel x:Name="FreqDigitsPanel" Orientation="Horizontal" HorizontalAlignment="Right"
+                                            MouseLeftButtonDown="FreqDigitsPanel_MouseLeftButtonDown">
                                 <TextBlock x:Name="ActiveVfoTagText" Visibility="Collapsed" Text="VFO-A"/>
                                 <Border Style="{StaticResource FreqDigitBorder}" Tag="10000000" ToolTip="Scroll wheel: ±10 MHz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
                                     <TextBlock x:Name="Digit10MHz" Text="1" Style="{StaticResource FreqDigitText}"/>
@@ -331,7 +338,8 @@
                                     <Button Content="✕" Style="{StaticResource FtMiniKeyButton}" Padding="9,5" FontSize="13" ToolTip="Cancel (Esc)" Click="DirectFreqCancelBtn_Click"/>
                                 </StackPanel>
                             </Border>
-                        </Grid>
+                            </Grid>
+                        </StackPanel>
                     </Grid>
 
                     <!-- Bottom Row: Sub-VFO Mode Pill + Sub-VFO Frequency + FREQ / A/B SWAP / UTC Clock -->
@@ -514,14 +522,9 @@
                 <Button x:Name="QuickSpanBtn" Grid.Column="1" Content="SPAN: ±0 kHz" Style="{StaticResource FtSegmentedKeyButton}" Padding="8,4"
                         ToolTip="Click to cycle frequency span (±0, ±5, ±10, ±25 kHz)" Click="QuickSpanBtn_Click"/>
 
-                <!-- Quick Clickable UTC / ALL HOURS Filter Toggle -->
-                <Button x:Name="QuickAllHoursBtn" Grid.Column="2" Content="UTC: LIVE" Style="{StaticResource FtSegmentedKeyButton}" Padding="8,4"
-                        ToolTip="Click to toggle between live UTC broadcasts and ALL HOURS &amp; DAYS" Click="QuickAllHoursBtn_Click"/>
-
-                <!-- Day + UTC Clock Tile (moved from VFO area, replacing QTH) -->
-                <Border Grid.Column="3" Background="{StaticResource Ft710SoftKeyBrush}" BorderBrush="#060606" BorderThickness="1" CornerRadius="0" Padding="8,4" VerticalAlignment="Center" Margin="-1,0,0,0">
-                    <TextBlock x:Name="UtcClockText" Text="MON 00:00:00Z" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12"/>
-                </Border>
+                <!-- Quick Clickable Current / All day Filter Toggle -->
+                <Button x:Name="QuickAllHoursBtn" Grid.Column="2" Content="Current" Style="{StaticResource FtSegmentedKeyButton}" Padding="8,4"
+                        ToolTip="Click to toggle between Current (live UTC) broadcasts and All day" Click="QuickAllHoursBtn_Click"/>
 
                 <!-- Spacer (StatusText kept collapsed so background status updates don't clutter next to Settings) -->
                 <TextBlock x:Name="StatusText" Grid.Column="5" Text="Ready." Visibility="Collapsed"/>

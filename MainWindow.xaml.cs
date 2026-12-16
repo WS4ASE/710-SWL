@@ -2891,7 +2891,7 @@ namespace FT710Monitor
             if (QuickAllHoursBtn != null && IgnoreTimeCheck != null)
             {
                 bool allHours = IgnoreTimeCheck.IsChecked == true;
-                QuickAllHoursBtn.Content = allHours ? "ALL HOURS" : "UTC: LIVE";
+                QuickAllHoursBtn.Content = allHours ? "All day" : "Current";
                 if (allHours)
                 {
                     QuickAllHoursBtn.Background = AmberBankBg;
