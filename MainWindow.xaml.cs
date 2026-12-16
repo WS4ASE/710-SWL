@@ -559,20 +559,11 @@ namespace FT710Monitor
             if (DbSourceText == null || DbSourceBorder == null) return;
 
             bool isIlg = sourceLabel.Contains("ILG", StringComparison.OrdinalIgnoreCase);
-            DbSourceText.Text = $"SOURCE: {sourceLabel.ToUpperInvariant()}";
-
-            if (isIlg)
-            {
-                DbSourceText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F88000"));
-                DbSourceBorder.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F88000"));
-                DbSourceBorder.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#261400"));
-            }
-            else
-            {
-                DbSourceText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6064F8"));
-                DbSourceBorder.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6064F8"));
-                DbSourceBorder.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#121438"));
-            }
+            DbSourceText.Text = isIlg ? "ILGRadio" : "EIBI";
+            DbSourceText.Foreground = InactiveKeyFg;
+            DbSourceBorder.BorderBrush = InactiveKeyBorder;
+            if (TryFindResource("Ft710SoftKeyBrush") is Brush softKeyBrush)
+                DbSourceBorder.Background = softKeyBrush;
         }
 
         private static string DetectSourceLabel(List<ScheduleEntry> entries, string fileName)
@@ -1364,10 +1355,6 @@ namespace FT710Monitor
 
                 GridSquareBox.Foreground = Ft710WhiteFg;
                 GridSquareBox.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6064F8"));
-
-                string latDir = lat >= 0 ? "N" : "S";
-                string lonDir = lon >= 0 ? "E" : "W";
-                QthHeaderText.Text = $"QTH: {normalized} ({Math.Abs(lat):F2}°{latDir}, {Math.Abs(lon):F2}°{lonDir})";
 
                 RecalculateAllPaths();
                 if (saveToDisk) SaveSettings();
