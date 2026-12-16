@@ -139,18 +139,17 @@
     .release-ver-tag { color: var(--amber); font-weight: 700; }
     .release-link { color: var(--cobalt); font-weight: 600; }
     .release-link:hover { text-decoration: underline; }
-    .download-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-    .dl-card { background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%); border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); padding: 26px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); }
-    .dl-card.featured { border-color: rgba(248, 128, 0, 0.42); }
+    .download-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .dl-card { background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%); border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); padding: 28px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+    .dl-card.featured { border-color: rgba(248, 128, 0, 0.42); display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 28px; align-items: center; }
     .dl-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
     .dl-card h3 { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
     .dl-tag { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 8px; border-radius: 4px; }
     .dl-tag.rec { background: var(--amber-soft); color: var(--amber); }
-    .dl-tag.port { background: var(--cobalt-soft); color: #60a5fa; }
     .dl-desc { color: var(--text-secondary); font-size: 0.94rem; margin-bottom: 16px; }
-    .dl-list { list-style: none; margin-bottom: 22px; display: flex; flex-direction: column; gap: 7px; font-size: 0.88rem; color: var(--text-secondary); }
+    .dl-list { list-style: none; margin-bottom: 0; display: flex; flex-direction: column; gap: 7px; font-size: 0.88rem; color: var(--text-secondary); }
     .dl-list li::before { content: "▸ "; color: var(--amber); font-weight: 700; }
-    .dl-actions { display: flex; flex-direction: column; gap: 9px; }
+    .dl-actions { display: flex; flex-direction: column; gap: 11px; }
     .dl-actions .btn { width: 100%; }
     .dl-submeta { display: flex; align-items: center; justify-content: space-between; font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted); }
     .dl-submeta a { color: var(--cobalt); }
@@ -209,7 +208,7 @@
       <a href="#top" class="brand">
         <img src="https://raw.githubusercontent.com/WS4ASE/710-SWL/main/Assets/710SWL-512.png" alt="710 SWL App Icon">
         <span>710 SWL</span>
-        <span class="brand-tag" id="nav-version">v1.3.1</span>
+        <span class="brand-tag" id="nav-version">v1.3.2</span>
       </a>
       <nav class="nav-links" aria-label="Page sections">
         <a href="#preview">Preview</a>
@@ -238,10 +237,10 @@
               An HF broadcast schedule browser and live CAT monitor crafted for the Yaesu FT-710. Tune straight from EiBi or ILGRadio schedules, read your live S-meter and VFOs, and calculate great-circle beam headings from your shack grid square.
             </p>
             <div class="hero-actions">
-              <a id="hero-dl-btn" class="btn btn-primary" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.1/710SWL-v1.3.1-win-x64-Setup.exe" target="_blank" rel="noopener noreferrer">
-                Download for Windows (<span id="hero-ver-text">v1.3.1</span>)
+              <a id="hero-dl-btn" class="btn btn-primary" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.2/710SWL-v1.3.2-win-x64-Setup.exe" target="_blank" rel="noopener noreferrer">
+                Download Windows Installer (<span id="hero-ver-text">v1.3.2</span>)
               </a>
-              <a class="btn btn-secondary" href="#download">Installer &amp; Portable ZIP</a>
+              <a class="btn btn-secondary" href="#download">Release Notes &amp; Checksum</a>
               <a class="btn btn-secondary" href="https://github.com/WS4ASE/710-SWL" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
             </div>
             <div class="hero-meta">
@@ -257,7 +256,7 @@
           <div class="win-titlebar">
             <div class="win-title-left">
               <img src="https://raw.githubusercontent.com/WS4ASE/710-SWL/main/Assets/710SWL-512.png" alt="">
-              <span id="sim-window-title">710 SWL v1.3.1 // HF Broadcast Schedule &amp; CAT Monitor</span>
+              <span id="sim-window-title">710 SWL v1.3.2 // HF Broadcast Schedule &amp; CAT Monitor</span>
             </div>
             <span class="win-hint">INTERACTIVE PREVIEW — CLICK A STATION TO TUNE</span>
           </div>
@@ -362,14 +361,14 @@
     <section id="download" class="block">
       <div class="container">
         <div class="section-eyebrow">Download</div>
-        <h2>Zero-Prerequisite Windows Releases</h2>
+        <h2>Zero-Prerequisite Windows Installer</h2>
         <p class="section-intro">
-          Every build bundles <strong>.NET 10 LTS</strong> and native WPF libraries into a single self-contained package — no separate runtime download required. Both editions check GitHub Releases automatically and verify SHA-256 checksums before updating.
+          Every build bundles <strong>.NET 10 LTS</strong> and native WPF libraries into a single self-contained Windows setup — no separate runtime download required. 710 SWL checks GitHub Releases automatically and verifies SHA-256 checksums before updating.
         </p>
 
         <div class="release-bar">
           <div class="release-version-info">
-            <span>LATEST RELEASE: <strong class="release-ver-tag" id="dl-version-tag">v1.3.1</strong></span>
+            <span>LATEST RELEASE: <strong class="release-ver-tag" id="dl-version-tag">v1.3.2</strong></span>
             <span id="dl-published-date">Windows 10 / 11 (x64)</span>
           </div>
           <a id="dl-all-releases-link" class="release-link" href="https://github.com/WS4ASE/710-SWL/releases/latest" target="_blank" rel="noopener noreferrer">
@@ -381,52 +380,30 @@
           <article class="dl-card featured">
             <div>
               <div class="dl-header">
-                <h3>Windows Installer</h3>
-                <span class="dl-tag rec">Recommended</span>
+                <h3>Windows Installer (64-bit)</h3>
+                <span class="dl-tag rec">.NET 10 LTS Bundled</span>
               </div>
               <p class="dl-desc">Standard per-user Windows setup with Start Menu and optional Desktop shortcuts — installs cleanly without an Administrator UAC prompt.</p>
               <ul class="dl-list">
-                <li>Self-contained .NET 10 LTS runtime included</li>
-                <li>Silent in-app self-updates with automatic relaunch</li>
+                <li>Self-contained .NET 10 LTS runtime included (zero prerequisites)</li>
+                <li>Silent in-app self-updates with SHA-256 verification &amp; automatic relaunch</li>
                 <li>Clean uninstall via Windows <em>Installed Apps</em></li>
-                <li>Preserves settings &amp; favorites in <span class="inline-code">%LocalAppData%\710SWL</span></li>
+                <li>Preserves settings, schedules &amp; favorites in <span class="inline-code">%LocalAppData%\710SWL</span></li>
               </ul>
             </div>
             <div class="dl-actions">
-              <a id="dl-setup-btn" class="btn btn-primary" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.1/710SWL-v1.3.1-win-x64-Setup.exe" target="_blank" rel="noopener noreferrer">Download Setup.exe</a>
+              <a id="dl-setup-btn" class="btn btn-primary" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.2/710SWL-v1.3.2-win-x64-Setup.exe" target="_blank" rel="noopener noreferrer">Download Windows Installer (Setup.exe)</a>
+              <a id="dl-notes-btn" class="btn btn-secondary" href="https://github.com/WS4ASE/710-SWL/releases/latest" target="_blank" rel="noopener noreferrer">Release Notes &amp; Checksums on GitHub</a>
               <div class="dl-submeta">
-                <span id="dl-setup-meta">710SWL-v1.3.1-win-x64-Setup.exe · ~59 MB</span>
-                <a id="dl-setup-sha" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.1/710SWL-v1.3.1-win-x64-Setup.exe.sha256" target="_blank" rel="noopener noreferrer">SHA-256</a>
-              </div>
-            </div>
-          </article>
-
-          <article class="dl-card">
-            <div>
-              <div class="dl-header">
-                <h3>Standalone Portable ZIP</h3>
-                <span class="dl-tag port">No Install</span>
-              </div>
-              <p class="dl-desc">Unzip into any folder or USB drive and launch <span class="inline-code">710SWL.exe</span> directly — ideal for field/POTA laptops or portable shack setups.</p>
-              <ul class="dl-list">
-                <li>Single compressed executable, zero loose DLLs</li>
-                <li>Self-contained .NET 10 LTS runtime included</li>
-                <li>Built-in portable self-updater swaps &amp; relaunches</li>
-                <li>Includes README, User Guide, Changelog &amp; License</li>
-              </ul>
-            </div>
-            <div class="dl-actions">
-              <a id="dl-zip-btn" class="btn btn-secondary" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.1/710SWL-v1.3.1-win-x64-standalone.zip" target="_blank" rel="noopener noreferrer">Download Standalone ZIP</a>
-              <div class="dl-submeta">
-                <span id="dl-zip-meta">710SWL-v1.3.1-win-x64-standalone.zip · ~57 MB</span>
-                <a id="dl-zip-sha" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.1/710SWL-v1.3.1-win-x64-standalone.zip.sha256" target="_blank" rel="noopener noreferrer">SHA-256</a>
+                <span id="dl-setup-meta">710SWL-v1.3.2-win-x64-Setup.exe · ~59 MB</span>
+                <a id="dl-setup-sha" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.2/710SWL-v1.3.2-win-x64-Setup.exe.sha256" target="_blank" rel="noopener noreferrer">SHA-256</a>
               </div>
             </div>
           </article>
         </div>
 
         <details class="notes-drawer">
-          <summary>What's New in <span id="notes-ver-label">v1.3.1</span> (Release Notes)</summary>
+          <summary>What's New in <span id="notes-ver-label">v1.3.2</span> (Release Notes)</summary>
           <div class="release-notes-body" id="dl-release-notes">Loading latest release notes from GitHub…</div>
         </details>
       </div>
@@ -466,12 +443,12 @@
       <div class="container">
         <div class="section-eyebrow">Quick Start</div>
         <h2>On the Air in Under Two Minutes</h2>
-        <p class="section-intro">Works standalone for offline schedule browsing, or connected over USB CAT for live FT-710 control.</p>
+        <p class="section-intro">Works offline for schedule browsing without a radio connected, or over USB CAT for live FT-710 control.</p>
         <div class="steps-grid">
           <div class="step-card">
             <div class="step-badge">STEP 01</div>
-            <h3>Install or Unzip</h3>
-            <p>Run <span class="inline-code">710SWL-Setup.exe</span> (no admin prompt) or extract the portable ZIP. Ensure the official Yaesu USB Virtual COM Port driver is installed for live CAT.</p>
+            <h3>Run Setup</h3>
+            <p>Run <span class="inline-code">710SWL-Setup.exe</span> (per-user install, no admin prompt). Ensure the official Yaesu USB Virtual COM Port driver is installed for live CAT.</p>
           </div>
           <div class="step-card">
             <div class="step-badge">STEP 02</div>
@@ -592,8 +569,6 @@
           const tag = rel.tag_name, mb = b => b ? (b / 1048576).toFixed(1) + ' MB' : '';
           const setup = rel.assets.find(a => /-win-x64-Setup\.exe$/i.test(a.name));
           const setupSha = setup && rel.assets.find(a => a.name.toLowerCase() === (setup.name + '.sha256').toLowerCase());
-          const zip = rel.assets.find(a => /-win-x64-standalone\.zip$/i.test(a.name)) || rel.assets.find(a => /-win-x64\.zip$/i.test(a.name));
-          const zipSha = zip && rel.assets.find(a => a.name.toLowerCase() === (zip.name + '.sha256').toLowerCase());
           document.getElementById('nav-version').textContent = tag;
           document.getElementById('hero-ver-text').textContent = tag;
           document.getElementById('dl-version-tag').textContent = tag;
@@ -603,18 +578,16 @@
             const d = new Date(rel.published_at);
             document.getElementById('dl-published-date').textContent = 'Released ' + d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) + ' · Windows 10 / 11 (x64)';
           }
-          if (rel.html_url) document.getElementById('dl-all-releases-link').href = rel.html_url;
+          if (rel.html_url) {
+            document.getElementById('dl-all-releases-link').href = rel.html_url;
+            document.getElementById('dl-notes-btn').href = rel.html_url;
+          }
           if (setup) {
             document.getElementById('hero-dl-btn').href = setup.browser_download_url;
             document.getElementById('dl-setup-btn').href = setup.browser_download_url;
             document.getElementById('dl-setup-meta').textContent = setup.name + ' · ' + mb(setup.size);
           }
           if (setupSha) document.getElementById('dl-setup-sha').href = setupSha.browser_download_url;
-          if (zip) {
-            document.getElementById('dl-zip-btn').href = zip.browser_download_url;
-            document.getElementById('dl-zip-meta').textContent = zip.name + ' · ' + mb(zip.size);
-          }
-          if (zipSha) document.getElementById('dl-zip-sha').href = zipSha.browser_download_url;
           if (rel.body) document.getElementById('dl-release-notes').textContent = rel.body.trim();
         })
         .catch(() => { document.getElementById('dl-release-notes').textContent = 'See https://github.com/WS4ASE/710-SWL/releases for full release notes.'; });

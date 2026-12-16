@@ -1,13 +1,16 @@
 <#
 .SYNOPSIS
-    Builds 710SWL.exe (.NET 10 LTS) and packages versioned release artifacts in .\dist\.
+    Builds self-contained 710SWL.exe (.NET 10 LTS, win-x64) and compiles the Inno Setup Windows Installer in .\dist\.
 .PARAMETER FrameworkDependent
-    Build a small framework-dependent executable instead of bundling the .NET 10 runtime.
+    Build a framework-dependent executable instead of bundling the .NET 10 runtime.
+.PARAMETER SkipInstaller
+    Publish 710SWL.exe only without compiling the Inno Setup Windows Installer.
 .PARAMETER BuildInstaller
-    Compile the Inno Setup Windows installer (710SWL-v<version>-win-x64-Setup.exe) in addition to the ZIP.
+    Retained for backward compatibility (the Windows Installer is now built by default unless -SkipInstaller is specified).
 #>
 param(
     [switch]$FrameworkDependent,
+    [switch]$SkipInstaller,
     [switch]$BuildInstaller
 )
 
@@ -23,7 +26,6 @@ $tfm = ($csproj.Project.PropertyGroup.TargetFramework | Where-Object { $_ } | Se
 if (-not $tfm) { $tfm = "net10.0-windows" }
 
 $selfContained = -not $FrameworkDependent
-$suffix = if ($selfContained) { "win-x64-standalone" } else { "win-x64" }
 $scArgs = if ($selfContained) {
     @(
         "--self-contained",
@@ -38,7 +40,7 @@ $scArgs = if ($selfContained) {
     )
 }
 
-Write-Host "=== Building 710 SWL v$version ($tfm, $suffix) ===" -ForegroundColor Cyan
+Write-Host "=== Building 710 SWL v$version ($tfm, win-x64) ===" -ForegroundColor Cyan
 
 # 2. Stop any running instance so dotnet publish can overwrite 710SWL.exe
 Get-Process -Name "710SWL" -ErrorAction SilentlyContinue | ForEach-Object {
@@ -64,39 +66,11 @@ if (-not (Test-Path $exePath)) {
     throw "Expected executable not found at $exePath"
 }
 
-# 4. Stage release files in a clean temporary folder
-$distDir = Join-Path $PSScriptRoot "dist"
-$stageDir = Join-Path $distDir "stage_710SWL"
-if (Test-Path $stageDir) { Remove-Item -Path $stageDir -Recurse -Force }
-New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
+# 4. Compile the Inno Setup Windows Installer + SHA-256 checksum
+if (-not $SkipInstaller) {
+    $distDir = Join-Path $PSScriptRoot "dist"
+    New-Item -ItemType Directory -Path $distDir -Force | Out-Null
 
-Copy-Item -Path $exePath -Destination $stageDir
-foreach ($doc in @("README.md", "HELP.md", "CHANGELOG.md", "LICENSE")) {
-    $docPath = Join-Path $PSScriptRoot $doc
-    if (Test-Path $docPath) {
-        Copy-Item -Path $docPath -Destination $stageDir
-    }
-}
-
-# 5. Create versioned ZIP archive and SHA-256 hash
-$zipName = "710SWL-v$version-$suffix.zip"
-$zipPath = Join-Path $distDir $zipName
-if (Test-Path $zipPath) { Remove-Item -Path $zipPath -Force }
-
-Compress-Archive -Path "$stageDir\*" -DestinationPath $zipPath -CompressionLevel Optimal
-Remove-Item -Path $stageDir -Recurse -Force
-
-$zipHash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash
-Set-Content -Path "$zipPath.sha256" -Value "$zipHash  $zipName" -Encoding ASCII
-
-$zipSizeMB = [math]::Round((Get-Item $zipPath).Length / 1MB, 2)
-Write-Host ""
-Write-Host "Standalone ZIP ready:" -ForegroundColor Green
-Write-Host "  Archive : $zipPath ($zipSizeMB MB)"
-Write-Host "  SHA-256 : $zipHash"
-
-# 6. Optionally compile the Inno Setup Windows installer
-if ($BuildInstaller) {
     $isccCmd = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue
     $isccPath = if ($isccCmd) {
         $isccCmd.Source
@@ -105,7 +79,7 @@ if ($BuildInstaller) {
     } elseif (Test-Path "C:\Program Files\Inno Setup 6\ISCC.exe") {
         "C:\Program Files\Inno Setup 6\ISCC.exe"
     } else {
-        throw "Inno Setup 6 (ISCC.exe) not found. Install Inno Setup 6 or run without -BuildInstaller."
+        throw "Inno Setup 6 (ISCC.exe) not found. Install Inno Setup 6 or run with -SkipInstaller."
     }
 
     $issPath = Join-Path $PSScriptRoot "installer\710SWL.iss"

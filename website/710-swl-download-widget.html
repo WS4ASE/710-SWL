@@ -49,7 +49,7 @@
     }
     .btns {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: 1.4fr 1fr;
       gap: 12px;
       margin-bottom: 12px;
     }
@@ -103,24 +103,24 @@
     <div class="top">
       <div class="title">
         <span>Download 710 SWL</span>
-        <span class="ver" id="w-ver">v1.3.1</span>
+        <span class="ver" id="w-ver">v1.3.2</span>
       </div>
       <div class="meta" id="w-meta">Windows 10 / 11 (x64) · .NET 10 LTS Bundled</div>
     </div>
     <div class="btns">
-      <a id="w-setup" class="btn btn-primary" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.1/710SWL-v1.3.1-win-x64-Setup.exe" target="_blank" rel="noopener noreferrer">
-        Windows Installer (Setup.exe)
-        <span class="sub" id="w-setup-sub">Recommended · Per-user, no admin prompt</span>
+      <a id="w-setup" class="btn btn-primary" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.2/710SWL-v1.3.2-win-x64-Setup.exe" target="_blank" rel="noopener noreferrer">
+        Download Windows Installer (Setup.exe)
+        <span class="sub" id="w-setup-sub">Per-user install · No admin prompt · ~59 MB</span>
       </a>
-      <a id="w-zip" class="btn btn-secondary" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.1/710SWL-v1.3.1-win-x64-standalone.zip" target="_blank" rel="noopener noreferrer">
-        Standalone Portable ZIP
-        <span class="sub" id="w-zip-sub">No install · Unzip and run 710SWL.exe</span>
+      <a id="w-rel" class="btn btn-secondary" href="https://github.com/WS4ASE/710-SWL/releases/latest" target="_blank" rel="noopener noreferrer">
+        Release Notes &amp; SHA-256
+        <span class="sub" id="w-sha-sub">View checksum &amp; changelog on GitHub</span>
       </a>
     </div>
     <div class="foot">
       <span>Built-in SHA-256 self-updater · Free &amp; Open Source</span>
       <span>
-        <a id="w-rel" href="https://github.com/WS4ASE/710-SWL/releases/latest" target="_blank" rel="noopener noreferrer">Release Notes &amp; SHA-256</a>
+        <a id="w-sha" href="https://github.com/WS4ASE/710-SWL/releases/download/v1.3.2/710SWL-v1.3.2-win-x64-Setup.exe.sha256" target="_blank" rel="noopener noreferrer">Setup.exe.sha256</a>
         ·
         <a href="https://github.com/WS4ASE/710-SWL/blob/main/HELP.md" target="_blank" rel="noopener noreferrer">User Guide</a>
       </span>
@@ -133,16 +133,15 @@
         if (!rel || !rel.tag_name || !Array.isArray(rel.assets)) return;
         const mb = b => b ? (b / 1048576).toFixed(1) + ' MB' : '';
         const setup = rel.assets.find(a => /-win-x64-Setup\.exe$/i.test(a.name));
-        const zip = rel.assets.find(a => /-win-x64-standalone\.zip$/i.test(a.name));
+        const setupSha = setup && rel.assets.find(a => a.name.toLowerCase() === (setup.name + '.sha256').toLowerCase());
         document.getElementById('w-ver').textContent = rel.tag_name;
         if (rel.html_url) document.getElementById('w-rel').href = rel.html_url;
         if (setup) {
           document.getElementById('w-setup').href = setup.browser_download_url;
-          document.getElementById('w-setup-sub').textContent = 'Recommended · ' + mb(setup.size);
+          document.getElementById('w-setup-sub').textContent = 'Per-user install · No admin prompt · ' + mb(setup.size);
         }
-        if (zip) {
-          document.getElementById('w-zip').href = zip.browser_download_url;
-          document.getElementById('w-zip-sub').textContent = 'No install · ' + mb(zip.size);
+        if (setupSha) {
+          document.getElementById('w-sha').href = setupSha.browser_download_url;
         }
       })
       .catch(() => {});
