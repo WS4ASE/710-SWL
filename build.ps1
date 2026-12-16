@@ -1,29 +1,44 @@
 <#
 .SYNOPSIS
-    Builds 710SWL.exe and packages a versioned release ZIP in .\dist\.
-.PARAMETER SelfContained
-    Include the .NET 8 runtime inside 710SWL.exe (larger file, no runtime install required).
+    Builds 710SWL.exe (.NET 10 LTS) and packages versioned release artifacts in .\dist\.
+.PARAMETER FrameworkDependent
+    Build a small framework-dependent executable instead of bundling the .NET 10 runtime.
+.PARAMETER BuildInstaller
+    Compile the Inno Setup Windows installer (710SWL-v<version>-win-x64-Setup.exe) in addition to the ZIP.
 #>
 param(
-    [switch]$SelfContained
+    [switch]$FrameworkDependent,
+    [switch]$BuildInstaller
 )
 
 $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
 
-# 1. Read <Version> automatically from FT710Monitor.csproj
+# 1. Read <Version> and <TargetFramework> automatically from FT710Monitor.csproj
 [xml]$csproj = Get-Content -Path "FT710Monitor.csproj"
 $version = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
 if (-not $version) { $version = "1.0.0" }
 
-$suffix = if ($SelfContained) { "win-x64-standalone" } else { "win-x64" }
-$scArgs = if ($SelfContained) {
-    @("--self-contained", "-p:SelfContained=true")
+$tfm = ($csproj.Project.PropertyGroup.TargetFramework | Where-Object { $_ } | Select-Object -First 1).Trim()
+if (-not $tfm) { $tfm = "net10.0-windows" }
+
+$selfContained = -not $FrameworkDependent
+$suffix = if ($selfContained) { "win-x64-standalone" } else { "win-x64" }
+$scArgs = if ($selfContained) {
+    @(
+        "--self-contained",
+        "-p:SelfContained=true",
+        "-p:IncludeNativeLibrariesForSelfExtract=true",
+        "-p:EnableCompressionInSingleFile=true"
+    )
 } else {
-    @("--no-self-contained", "-p:SelfContained=false")
+    @(
+        "--no-self-contained",
+        "-p:SelfContained=false"
+    )
 }
 
-Write-Host "=== Building 710 SWL v$version ($suffix) ===" -ForegroundColor Cyan
+Write-Host "=== Building 710 SWL v$version ($tfm, $suffix) ===" -ForegroundColor Cyan
 
 # 2. Stop any running instance so dotnet publish can overwrite 710SWL.exe
 Get-Process -Name "710SWL" -ErrorAction SilentlyContinue | ForEach-Object {
@@ -33,13 +48,17 @@ Get-Process -Name "710SWL" -ErrorAction SilentlyContinue | ForEach-Object {
 Start-Sleep -Milliseconds 300
 
 # 3. Publish single-file Release executable
-$publishDir = Join-Path $PSScriptRoot "bin\Release\net8.0-windows\win-x64\publish"
+$publishDir = Join-Path $PSScriptRoot "bin\Release\$tfm\win-x64\publish"
 if (Test-Path $publishDir) { Remove-Item -Path $publishDir -Recurse -Force }
 
-dotnet publish "FT710Monitor.csproj" -c Release -r win-x64 @scArgs -p:PublishSingleFile=true
+dotnet publish "FT710Monitor.csproj" -c Release -r win-x64 @scArgs `
+    -p:PublishSingleFile=true `
+    -p:DebugType=none `
+    -p:DebugSymbols=false
 if ($LASTEXITCODE -ne 0) {
     throw "dotnet publish failed with exit code $LASTEXITCODE"
 }
+
 $exePath = Join-Path $publishDir "710SWL.exe"
 if (-not (Test-Path $exePath)) {
     throw "Expected executable not found at $exePath"
@@ -67,13 +86,48 @@ if (Test-Path $zipPath) { Remove-Item -Path $zipPath -Force }
 Compress-Archive -Path "$stageDir\*" -DestinationPath $zipPath -CompressionLevel Optimal
 Remove-Item -Path $stageDir -Recurse -Force
 
-$hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash
-$hashLine = "$hash  $zipName"
-Set-Content -Path "$zipPath.sha256" -Value $hashLine -Encoding ASCII
+$zipHash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash
+Set-Content -Path "$zipPath.sha256" -Value "$zipHash  $zipName" -Encoding ASCII
 
-$sizeMB = [math]::Round((Get-Item $zipPath).Length / 1MB, 2)
+$zipSizeMB = [math]::Round((Get-Item $zipPath).Length / 1MB, 2)
 Write-Host ""
-Write-Host "Release package ready:" -ForegroundColor Green
-Write-Host "  Archive : $zipPath ($sizeMB MB)"
-Write-Host "  SHA-256 : $hash"
+Write-Host "Standalone ZIP ready:" -ForegroundColor Green
+Write-Host "  Archive : $zipPath ($zipSizeMB MB)"
+Write-Host "  SHA-256 : $zipHash"
 
+# 6. Optionally compile the Inno Setup Windows installer
+if ($BuildInstaller) {
+    $isccCmd = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue
+    $isccPath = if ($isccCmd) {
+        $isccCmd.Source
+    } elseif (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe") {
+        "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+    } elseif (Test-Path "C:\Program Files\Inno Setup 6\ISCC.exe") {
+        "C:\Program Files\Inno Setup 6\ISCC.exe"
+    } else {
+        throw "Inno Setup 6 (ISCC.exe) not found. Install Inno Setup 6 or run without -BuildInstaller."
+    }
+
+    $issPath = Join-Path $PSScriptRoot "installer\710SWL.iss"
+    Write-Host ""
+    Write-Host "=== Building Windows Installer via Inno Setup ===" -ForegroundColor Cyan
+    & $isccPath "/DAppVersion=$version" "/DSourceDir=$publishDir" "/DOutputDir=$distDir" $issPath
+    if ($LASTEXITCODE -ne 0) {
+        throw "ISCC.exe failed with exit code $LASTEXITCODE"
+    }
+
+    $setupName = "710SWL-v$version-win-x64-Setup.exe"
+    $setupPath = Join-Path $distDir $setupName
+    if (-not (Test-Path $setupPath)) {
+        throw "Expected installer not found at $setupPath"
+    }
+
+    $setupHash = (Get-FileHash -Path $setupPath -Algorithm SHA256).Hash
+    Set-Content -Path "$setupPath.sha256" -Value "$setupHash  $setupName" -Encoding ASCII
+
+    $setupSizeMB = [math]::Round((Get-Item $setupPath).Length / 1MB, 2)
+    Write-Host ""
+    Write-Host "Windows Installer ready:" -ForegroundColor Green
+    Write-Host "  Setup   : $setupPath ($setupSizeMB MB)"
+    Write-Host "  SHA-256 : $setupHash"
+}

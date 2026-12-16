@@ -156,7 +156,7 @@ namespace FT710Monitor
         {
             InitializeComponent();
 
-            SharedHttpClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.2 (WS4ASE)");
+            SharedHttpClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.3 (WS4ASE)");
 
             _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _clockTimer.Tick += (_, _) =>
@@ -858,7 +858,7 @@ namespace FT710Monitor
                 string pageHtml;
                 using (var pageClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) })
                 {
-                    pageClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.2 (WS4ASE)");
+                    pageClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.3 (WS4ASE)");
                     pageHtml = await pageClient.GetStringAsync(IlgDownloadPageUrl);
                 }
 
@@ -881,7 +881,7 @@ namespace FT710Monitor
                 {
                     Timeout = TimeSpan.FromSeconds(60)
                 };
-                authClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.2 (WS4ASE)");
+                authClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.3 (WS4ASE)");
 
                 bool sendIfModified = !forceDownload &&
                                       File.Exists(cachedPath) &&
