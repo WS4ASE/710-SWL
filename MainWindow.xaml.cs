@@ -2987,6 +2987,8 @@ namespace FT710Monitor
 
             ActiveVfoTagText.Text = _isVfoBActive ? "VFO-B" : "VFO-A";
             SubVfoTagText.Text = _isVfoBActive ? "VFO-A" : "VFO-B";
+            VfoALabelText.Text = _isVfoBActive ? "VFO-B" : "VFO-A";
+            VfoBLabelText.Text = _isVfoBActive ? "VFO-A" : "VFO-B";
 
             // On the FT-710, MD0; returns the active (main) VFO mode and MD1; returns the standby (sub) VFO mode
             ModeBadgeText.Text = _isVfoBActive ? _modeB : _modeA;
@@ -2996,10 +2998,10 @@ namespace FT710Monitor
             Brush dimBrush = TryFindResource("Ft710BlueDimBrush") as Brush ?? new SolidColorBrush((Color)ColorConverter.ConvertFromString("#323696"));
             Brush standbyGray = TryFindResource("Ft710StandbyGrayBrush") as Brush ?? Brushes.Gray;
 
-            VfoAModeBorder.Background = _isVfoBActive ? dimBrush : activeBrush;
-            VfoBModeBorder.Background = _isVfoBActive ? activeBrush : dimBrush;
-            VfoALabelText.Foreground = _isVfoBActive ? standbyGray : Ft710WhiteFg;
-            VfoBLabelText.Foreground = _isVfoBActive ? Ft710WhiteFg : standbyGray;
+            VfoAModeBorder.Background = activeBrush;
+            VfoBModeBorder.Background = dimBrush;
+            VfoALabelText.Foreground = Ft710WhiteFg;
+            VfoBLabelText.Foreground = standbyGray;
 
             UpdateModeButtonHighlights();
             UpdateBandButtonHighlights();
