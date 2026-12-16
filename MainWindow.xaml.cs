@@ -14,6 +14,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -46,6 +47,8 @@ namespace FT710Monitor
         public bool IlgAutoUpdate { get; set; } = true;
         public DateTimeOffset? LastIlgModifiedUtc { get; set; }
         public string LastIlgEdition { get; set; } = "";
+        public bool AppAutoUpdate { get; set; } = true;
+        public string SkippedAppVersion { get; set; } = "";
     }
 
     public class FavoriteStation
@@ -132,6 +135,11 @@ namespace FT710Monitor
         private DateTimeOffset? _lastIlgModifiedUtc = null;
         private string _lastIlgEdition = "";
         private bool _isUpdatingIlg = false;
+        private bool _appAutoUpdate = true;
+        private string _skippedAppVersion = "";
+        private bool _isCheckingAppUpdate = false;
+        private AppReleaseInfo? _availableAppUpdate = null;
+        private readonly AppUpdateMode _appInstallMode;
         private string _activeBandBank = "SWL";
         private bool _showFullBand = false;
         private bool _showingFavorites = false;
@@ -156,7 +164,10 @@ namespace FT710Monitor
         {
             InitializeComponent();
 
-            SharedHttpClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.2 (WS4ASE)");
+            _appInstallMode = AppUpdater.DetectInstallMode(AppContext.BaseDirectory);
+            _ = Task.Run(AppUpdater.CleanupOldStagingFiles);
+
+            SharedHttpClient.DefaultRequestHeaders.UserAgent.ParseAdd($"710SWL/{AppUpdater.GetCurrentVersion().Major}.{AppUpdater.GetCurrentVersion().Minor} (WS4ASE)");
 
             _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _clockTimer.Tick += (_, _) =>
@@ -180,14 +191,17 @@ namespace FT710Monitor
             UpdateQuickFilterButtons();
             ApplyActiveViewTab(showFavorites: false);
             RefreshVfoDisplay();
+            if (AppVersionModeText != null)
+                AppVersionModeText.Text = $"{GetAppVersionString()} ({(_appInstallMode == AppUpdateMode.Installed ? "Installed" : "Standalone")})";
             _isInitializing = false;
 
             LoadDefaultSchedule();
             TryAutoConnectCat();
 
-            // Check eibispace.de or ilgradio.com in the background for schedule updates
+            // Check eibispace.de, ilgradio.com, and GitHub Releases in the background
             _ = CheckAndUpdateEibiAsync(manualTrigger: false);
             _ = CheckAndUpdateIlgAsync(manualTrigger: false);
+            _ = CheckForAppUpdateAsync(manualTrigger: false);
         }
 
         /// <summary>
@@ -858,7 +872,7 @@ namespace FT710Monitor
                 string pageHtml;
                 using (var pageClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) })
                 {
-                    pageClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.2 (WS4ASE)");
+                    pageClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.3 (WS4ASE)");
                     pageHtml = await pageClient.GetStringAsync(IlgDownloadPageUrl);
                 }
 
@@ -881,7 +895,7 @@ namespace FT710Monitor
                 {
                     Timeout = TimeSpan.FromSeconds(60)
                 };
-                authClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.2 (WS4ASE)");
+                authClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.3 (WS4ASE)");
 
                 bool sendIfModified = !forceDownload &&
                                       File.Exists(cachedPath) &&
@@ -1176,6 +1190,8 @@ namespace FT710Monitor
                 _ilgAutoUpdate = settings.IlgAutoUpdate;
                 _lastIlgModifiedUtc = settings.LastIlgModifiedUtc;
                 _lastIlgEdition = settings.LastIlgEdition ?? "";
+                _appAutoUpdate = settings.AppAutoUpdate;
+                _skippedAppVersion = settings.SkippedAppVersion ?? "";
 
                 if (!string.IsNullOrWhiteSpace(settings.ComPort) && PortCombo.Items.Contains(settings.ComPort))
                 {
@@ -1206,6 +1222,8 @@ namespace FT710Monitor
                 }
 
                 IgnoreTimeCheck.IsChecked = settings.ShowAllHours;
+                if (AppAutoUpdateCheck != null)
+                    AppAutoUpdateCheck.IsChecked = _appAutoUpdate;
             }
             catch
             {
@@ -1249,7 +1267,9 @@ namespace FT710Monitor
                     IlgEdition = _ilgEdition,
                     IlgAutoUpdate = _ilgAutoUpdate,
                     LastIlgModifiedUtc = _lastIlgModifiedUtc,
-                    LastIlgEdition = _lastIlgEdition
+                    LastIlgEdition = _lastIlgEdition,
+                    AppAutoUpdate = _appAutoUpdate,
+                    SkippedAppVersion = _skippedAppVersion
                 };
 
                 Directory.CreateDirectory(AppDataDir);
@@ -4513,6 +4533,486 @@ namespace FT710Monitor
                     return (sh * 60 + sm, eh * 60 + em);
             }
             return (0, 1440);
+        }
+
+        private void AppAutoUpdateCheck_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_isInitializing) return;
+            _appAutoUpdate = AppAutoUpdateCheck.IsChecked == true;
+            SaveSettings();
+        }
+
+        private void CheckAppUpdateBtn_Click(object sender, RoutedEventArgs e)
+        {
+            _ = CheckForAppUpdateAsync(manualTrigger: true);
+        }
+
+        private void AppUpdateBadgeBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (_availableAppUpdate != null)
+            {
+                ShowAppUpdateDialog(_availableAppUpdate);
+            }
+            else
+            {
+                _ = CheckForAppUpdateAsync(manualTrigger: true);
+            }
+        }
+
+        private async Task CheckForAppUpdateAsync(bool manualTrigger)
+        {
+            if (_isCheckingAppUpdate) return;
+            if (!manualTrigger && !_appAutoUpdate) return;
+
+            _isCheckingAppUpdate = true;
+            try
+            {
+                if (!manualTrigger)
+                {
+                    await Task.Delay(3000);
+                    if (!IsLoaded) return;
+                }
+                else
+                {
+                    if (CheckAppUpdateBtn != null)
+                    {
+                        CheckAppUpdateBtn.IsEnabled = false;
+                        CheckAppUpdateBtn.Content = "CHECKING...";
+                    }
+                    StatusText.Text = "Checking GitHub Releases for 710 SWL updates...";
+                }
+
+                var currentVersion = AppUpdater.GetCurrentVersion();
+                string ua = $"710SWL/{currentVersion.Major}.{currentVersion.Minor} (WS4ASE)";
+
+                using var client = AppUpdater.CreateUpdateHttpClient(ua, TimeSpan.FromSeconds(15));
+                AppReleaseInfo? latest = await AppUpdater.FetchLatestReleaseAsync(client, _appInstallMode);
+
+                if (!IsLoaded) return;
+
+                if (latest != null && AppUpdater.IsNewerVersion(currentVersion, latest.Version))
+                {
+                    _availableAppUpdate = latest;
+                    if (AppUpdateBadgeBtn != null)
+                    {
+                        AppUpdateBadgeBtn.Content = $"UPDATE {latest.TagName}";
+                        AppUpdateBadgeBtn.Visibility = Visibility.Visible;
+                    }
+                    StatusText.Text = $"App update available: 710 SWL {latest.TagName} (installed: {GetAppVersionString()}).";
+
+                    bool skipped = string.Equals(_skippedAppVersion, latest.TagName, StringComparison.OrdinalIgnoreCase);
+                    if (manualTrigger || !skipped)
+                    {
+                        ShowAppUpdateDialog(latest);
+                    }
+                }
+                else
+                {
+                    _availableAppUpdate = null;
+                    if (AppUpdateBadgeBtn != null)
+                        AppUpdateBadgeBtn.Visibility = Visibility.Collapsed;
+
+                    if (manualTrigger)
+                    {
+                        StatusText.Text = $"710 SWL {GetAppVersionString()} is up to date.";
+                        MessageBox.Show(
+                            this,
+                            $"You are already running the latest version of 710 SWL ({GetAppVersionString()}).",
+                            "710 SWL is Up to Date",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                if (manualTrigger && IsLoaded)
+                {
+                    StatusText.Text = $"App update check failed: {ex.Message}";
+                    var openRes = MessageBox.Show(
+                        this,
+                        $"Could not check GitHub Releases right now:\n{ex.Message}\n\nWould you like to open the GitHub Releases page in your browser?",
+                        "Update Check Failed",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning);
+                    if (openRes == MessageBoxResult.Yes)
+                    {
+                        try { Process.Start(new ProcessStartInfo(AppUpdater.ReleasesPageUrl) { UseShellExecute = true }); } catch { }
+                    }
+                }
+            }
+            finally
+            {
+                _isCheckingAppUpdate = false;
+                if (CheckAppUpdateBtn != null)
+                {
+                    CheckAppUpdateBtn.IsEnabled = true;
+                    CheckAppUpdateBtn.Content = "CHECK FOR UPDATES";
+                }
+            }
+        }
+
+        private void ShowAppUpdateDialog(AppReleaseInfo release)
+        {
+            var amberBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F88000"));
+            var blueBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6064F8"));
+            var hyperBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#888CFF"));
+            var mutedBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#B0B0B0"));
+
+            var dlg = new Window
+            {
+                Title = $"Update Available — 710 SWL {release.TagName}",
+                Width = 540,
+                SizeToContent = SizeToContent.Height,
+                MaxHeight = 640,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                ResizeMode = ResizeMode.NoResize,
+                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#141414")),
+                Foreground = Brushes.White
+            };
+
+            var root = new StackPanel { Margin = new Thickness(18) };
+
+            root.Children.Add(new TextBlock
+            {
+                Text = $"NEW VERSION AVAILABLE: 710 SWL {release.TagName}",
+                Foreground = amberBrush,
+                FontSize = 15,
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(0, 0, 0, 6)
+            });
+
+            string modeLabel = release.InstallMode == AppUpdateMode.Installed
+                ? "Windows Installer (silent in-place upgrade)"
+                : "Portable Standalone ZIP (automatic replace & relaunch)";
+            string sizeLabel = release.AssetSizeBytes > 0
+                ? $"{release.AssetSizeBytes / (1024.0 * 1024.0):F1} MB"
+                : "unknown size";
+            string dateLabel = release.PublishedAt.HasValue
+                ? release.PublishedAt.Value.ToLocalTime().ToString("MMM d, yyyy", CultureInfo.InvariantCulture)
+                : "";
+
+            var metaCard = new Border
+            {
+                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0D0C0A")),
+                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#383838")),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(10, 8, 10, 8),
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+            var metaText = new TextBlock
+            {
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#DCDCDC")),
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Text = $"Current version:  {GetAppVersionString()}\n" +
+                       $"Latest version:   {release.TagName}{(string.IsNullOrEmpty(dateLabel) ? "" : $"  (released {dateLabel})")}\n" +
+                       $"Update method:    {modeLabel}\n" +
+                       $"Package:          {release.AssetName} ({sizeLabel})"
+            };
+            metaCard.Child = metaText;
+            root.Children.Add(metaCard);
+
+            root.Children.Add(new TextBlock
+            {
+                Text = "RELEASE NOTES",
+                Foreground = amberBrush,
+                FontSize = 11.5,
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(0, 0, 0, 4)
+            });
+
+            var notesBox = new TextBox
+            {
+                Text = string.IsNullOrWhiteSpace(release.ReleaseNotes)
+                    ? "See the GitHub release page for full release notes."
+                    : release.ReleaseNotes,
+                IsReadOnly = true,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Height = 165,
+                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#080808")),
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E4E4E4")),
+                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#3E3E3E")),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(8),
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 11.5,
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            root.Children.Add(notesBox);
+
+            var linkBlock = new TextBlock { FontSize = 11.5, Margin = new Thickness(0, 0, 0, 10) };
+            linkBlock.Inlines.Add(new Run("SHA-256 verified from GitHub Releases. Your settings, favorites, and cached schedules in %LocalAppData%\\710SWL are preserved. ") { Foreground = mutedBrush });
+            var releaseLink = new Hyperlink(new Run("View on GitHub"))
+            {
+                NavigateUri = new Uri(release.ReleaseUrl),
+                Foreground = hyperBrush
+            };
+            releaseLink.RequestNavigate += (_, args) =>
+            {
+                try { Process.Start(new ProcessStartInfo(args.Uri.AbsoluteUri) { UseShellExecute = true }); } catch { }
+                args.Handled = true;
+            };
+            linkBlock.Inlines.Add(releaseLink);
+            linkBlock.TextWrapping = TextWrapping.Wrap;
+            root.Children.Add(linkBlock);
+
+            var progressPanel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 12) };
+            var progressStatus = new TextBlock
+            {
+                Text = "Preparing download...",
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F8FCF8")),
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 5)
+            };
+            var progressBar = new ProgressBar
+            {
+                Height = 14,
+                Minimum = 0,
+                Maximum = 100,
+                Value = 0,
+                Foreground = blueBrush,
+                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#242424")),
+                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#444444"))
+            };
+            progressPanel.Children.Add(progressStatus);
+            progressPanel.Children.Add(progressBar);
+            root.Children.Add(progressPanel);
+
+            var btnRow = new DockPanel { LastChildFill = false };
+
+            var skipBtn = new Button
+            {
+                Content = "SKIP VERSION",
+                Padding = new Thickness(10, 6, 10, 6),
+                FontSize = 12,
+                Style = (Style)FindResource("FtSoftKeyButton"),
+                ToolTip = "Don't prompt automatically for this version on startup"
+            };
+            DockPanel.SetDock(skipBtn, Dock.Left);
+            btnRow.Children.Add(skipBtn);
+
+            var rightBtns = new StackPanel { Orientation = Orientation.Horizontal };
+            DockPanel.SetDock(rightBtns, Dock.Right);
+
+            var laterBtn = new Button
+            {
+                Content = "LATER",
+                Padding = new Thickness(14, 6, 14, 6),
+                FontSize = 12.5,
+                Margin = new Thickness(0, 0, 8, 0),
+                Style = (Style)FindResource("FtSoftKeyButton")
+            };
+
+            var updateNowBtn = new Button
+            {
+                Content = "UPDATE NOW",
+                Padding = new Thickness(16, 6, 16, 6),
+                FontSize = 12.5,
+                BorderBrush = amberBrush,
+                Foreground = amberBrush,
+                Style = (Style)FindResource("FtSoftKeyButton")
+            };
+
+            rightBtns.Children.Add(laterBtn);
+            rightBtns.Children.Add(updateNowBtn);
+            btnRow.Children.Add(rightBtns);
+            root.Children.Add(btnRow);
+
+            CancellationTokenSource? downloadCts = null;
+            bool isInstalling = false;
+
+            skipBtn.Click += (_, _) =>
+            {
+                _skippedAppVersion = release.TagName;
+                SaveSettings();
+                StatusText.Text = $"Skipped auto-prompt for {release.TagName}. Click UPDATE {release.TagName} anytime to install.";
+                dlg.Close();
+            };
+
+            laterBtn.Click += (_, _) =>
+            {
+                if (downloadCts != null && !downloadCts.IsCancellationRequested)
+                {
+                    downloadCts.Cancel();
+                }
+                else
+                {
+                    dlg.Close();
+                }
+            };
+
+            dlg.Closing += (_, _) =>
+            {
+                if (downloadCts != null && !downloadCts.IsCancellationRequested)
+                    downloadCts.Cancel();
+            };
+
+            updateNowBtn.Click += async (_, _) =>
+            {
+                if (isInstalling) return;
+
+                if (string.IsNullOrWhiteSpace(release.Sha256AssetDownloadUrl))
+                {
+                    var openManual = MessageBox.Show(
+                        dlg,
+                        $"This release does not include a SHA-256 checksum file ({release.AssetName}.sha256), so 710 SWL will not auto-install it unverified.\n\nOpen the GitHub Releases page in your browser to download manually?",
+                        "Checksum Missing",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning);
+                    if (openManual == MessageBoxResult.Yes)
+                    {
+                        try { Process.Start(new ProcessStartInfo(release.ReleaseUrl) { UseShellExecute = true }); } catch { }
+                    }
+                    return;
+                }
+
+                isInstalling = true;
+                updateNowBtn.IsEnabled = false;
+                skipBtn.IsEnabled = false;
+                laterBtn.Content = "CANCEL";
+                progressPanel.Visibility = Visibility.Visible;
+                progressBar.IsIndeterminate = true;
+                progressStatus.Text = "Fetching SHA-256 checksum...";
+
+                string downloadPath = Path.Combine(AppUpdater.StagingRootDir, release.AssetName);
+                downloadCts = new CancellationTokenSource();
+                var ct = downloadCts.Token;
+
+                try
+                {
+                    Directory.CreateDirectory(AppUpdater.StagingRootDir);
+                    var currentVersion = AppUpdater.GetCurrentVersion();
+                    string ua = $"710SWL/{currentVersion.Major}.{currentVersion.Minor} (WS4ASE)";
+                    using var client = AppUpdater.CreateUpdateHttpClient(ua, TimeSpan.FromMinutes(10));
+
+                    string expectedSha256 = await AppUpdater.FetchExpectedSha256Async(client, release.Sha256AssetDownloadUrl, ct);
+
+                    progressBar.IsIndeterminate = false;
+                    progressBar.Value = 0;
+                    progressStatus.Text = $"Downloading {release.AssetName}...";
+
+                    var progress = new Progress<(long DownloadedBytes, long? TotalBytes)>(p =>
+                    {
+                        long total = p.TotalBytes ?? release.AssetSizeBytes;
+                        double dlMb = p.DownloadedBytes / (1024.0 * 1024.0);
+                        if (total > 0)
+                        {
+                            double pct = Math.Min(100.0, p.DownloadedBytes * 100.0 / total);
+                            double totalMb = total / (1024.0 * 1024.0);
+                            progressBar.IsIndeterminate = false;
+                            progressBar.Value = pct;
+                            progressStatus.Text = $"Downloading {release.AssetName}... {pct:F0}% ({dlMb:F1} / {totalMb:F1} MB)";
+                        }
+                        else
+                        {
+                            progressBar.IsIndeterminate = true;
+                            progressStatus.Text = $"Downloading {release.AssetName}... {dlMb:F1} MB";
+                        }
+                    });
+
+                    await AppUpdater.DownloadFileWithProgressAsync(client, release.AssetDownloadUrl, downloadPath, progress, ct);
+
+                    progressBar.IsIndeterminate = true;
+                    progressStatus.Text = "Verifying SHA-256 integrity checksum...";
+
+                    bool verified = await Task.Run(() => AppUpdater.VerifyFileSha256(downloadPath, expectedSha256), ct);
+                    if (!verified)
+                    {
+                        try { File.Delete(downloadPath); } catch { }
+                        throw new InvalidDataException("SHA-256 checksum mismatch! The downloaded update package was rejected for your safety.");
+                    }
+
+                    if (release.InstallMode == AppUpdateMode.Installed)
+                    {
+                        progressStatus.Text = "Verified! Launching Windows Installer...";
+                        SaveSettings();
+                        DisconnectCat();
+                        AppUpdater.LaunchInstallerUpdate(downloadPath);
+                        dlg.Close();
+                        Application.Current.Shutdown();
+                        return;
+                    }
+                    else
+                    {
+                        progressStatus.Text = "Verified! Extracting standalone update...";
+                        string extractRoot = Path.Combine(AppUpdater.StagingRootDir, "extracted");
+                        string payloadDir = await Task.Run(
+                            () => AppUpdater.ExtractAndValidatePortableArchive(downloadPath, extractRoot),
+                            ct);
+
+                        string targetDir = AppContext.BaseDirectory;
+                        string exeName = Path.GetFileName(Environment.ProcessPath ?? "");
+                        if (string.IsNullOrWhiteSpace(exeName))
+                            exeName = "710SWL.exe";
+
+                        bool canWrite = AppUpdater.CanWriteToDirectory(targetDir);
+                        string scriptContent = AppUpdater.BuildPortableUpdateBatchScript(
+                            Environment.ProcessId,
+                            payloadDir,
+                            targetDir,
+                            exeName);
+                        string scriptPath = Path.Combine(AppUpdater.StagingRootDir, "apply_update.cmd");
+                        File.WriteAllText(scriptPath, scriptContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+                        progressStatus.Text = canWrite
+                            ? "Applying update and restarting 710 SWL..."
+                            : "Requesting folder permission to apply update...";
+
+                        AppUpdater.LaunchPortableUpdate(scriptPath, requiresElevation: !canWrite);
+                        SaveSettings();
+                        DisconnectCat();
+                        dlg.Close();
+                        Application.Current.Shutdown();
+                        return;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    try { if (File.Exists(downloadPath)) File.Delete(downloadPath); } catch { }
+                    progressBar.IsIndeterminate = false;
+                    progressBar.Value = 0;
+                    progressStatus.Text = "Update cancelled.";
+                }
+                catch (System.ComponentModel.Win32Exception wex) when (wex.NativeErrorCode == 1223)
+                {
+                    progressBar.IsIndeterminate = false;
+                    progressStatus.Text = "Elevation prompt cancelled. Update was not applied.";
+                }
+                catch (Exception ex)
+                {
+                    try { if (File.Exists(downloadPath)) File.Delete(downloadPath); } catch { }
+                    progressBar.IsIndeterminate = false;
+                    progressStatus.Text = $"Update failed: {ex.Message}";
+                    var openManual = MessageBox.Show(
+                        dlg,
+                        $"Automatic update could not complete:\n{ex.Message}\n\nWould you like to open the GitHub Releases page in your browser to download manually?",
+                        "Update Failed",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning);
+                    if (openManual == MessageBoxResult.Yes)
+                    {
+                        try { Process.Start(new ProcessStartInfo(release.ReleaseUrl) { UseShellExecute = true }); } catch { }
+                    }
+                }
+                finally
+                {
+                    downloadCts?.Dispose();
+                    downloadCts = null;
+                    isInstalling = false;
+                    updateNowBtn.IsEnabled = true;
+                    skipBtn.IsEnabled = true;
+                    laterBtn.Content = "LATER";
+                }
+            };
+
+            dlg.Content = root;
+            dlg.SourceInitialized += (_, _) => ApplyDarkTitleBar(dlg);
+            dlg.ShowDialog();
         }
 
         private void AboutBtn_Click(object sender, RoutedEventArgs e)

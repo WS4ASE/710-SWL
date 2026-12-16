@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   build-and-release:
-    name: Build Windows x64 & Publish Release
+    name: Build Windows x64 (.NET 10 LTS) & Publish Release
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -35,10 +35,23 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup .NET 8 SDK
+      - name: Setup .NET 10 SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
+
+      - name: Ensure Inno Setup 6 is available
+        shell: pwsh
+        run: |
+          $found = (Get-Command "ISCC.exe" -ErrorAction SilentlyContinue) -or
+                   (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe") -or
+                   (Test-Path "C:\Program Files\Inno Setup 6\ISCC.exe")
+          if (-not $found) {
+            Write-Host "Inno Setup 6 not preinstalled; installing via Chocolatey..."
+            choco install innosetup -y --no-progress
+          } else {
+            Write-Host "Inno Setup 6 is available."
+          }
 
       - name: Resolve version and validate tag
         id: meta
@@ -71,42 +84,50 @@ jobs:
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           Write-Host "Resolved release version: $version (tag: $tag)"
 
-      - name: Build release package via build.ps1
+      - name: Build self-contained Standalone ZIP and Windows Installer via build.ps1
         shell: pwsh
         run: |
-          .\build.ps1
+          .\build.ps1 -BuildInstaller
 
-      - name: Verify release archive and SHA-256 checksum
+      # Optional future hook: sign bin\Release\net10.0-windows\win-x64\publish\710SWL.exe
+      # and dist\710SWL-v<version>-win-x64-Setup.exe here via Azure Artifact Signing or SignPath Foundation,
+      # then regenerate the .sha256 files before uploading.
+
+      - name: Verify release packages and SHA-256 checksums
         id: verify
         shell: pwsh
         env:
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          $zipName = "710SWL-v$($env:VERSION)-win-x64.zip"
-          $zipPath = Join-Path "dist" $zipName
-          $shaPath = "$zipPath.sha256"
+          function Verify-Artifact([string]$fileName) {
+            $filePath = Join-Path "dist" $fileName
+            $shaPath = "$filePath.sha256"
+            if (-not (Test-Path $filePath)) { throw "Expected artifact not found: $filePath" }
+            if (-not (Test-Path $shaPath)) { throw "Expected SHA-256 file not found: $shaPath" }
 
-          if (-not (Test-Path $zipPath)) {
-            throw "Expected release archive not found: $zipPath"
+            $actualHash = (Get-FileHash -Path $filePath -Algorithm SHA256).Hash
+            $recordedLine = (Get-Content -Path $shaPath -Raw).Trim()
+            $expectedLine = "$actualHash  $fileName"
+            if ($recordedLine -ne $expectedLine) {
+              throw "SHA-256 mismatch for $fileName! Expected '$expectedLine', got '$recordedLine'"
+            }
+            $sizeMB = [math]::Round((Get-Item $filePath).Length / 1MB, 2)
+            Write-Host "Verified $fileName ($sizeMB MB), SHA-256: $actualHash"
+            return @{ Path = $filePath; ShaPath = $shaPath; Name = $fileName; Hash = $actualHash; SizeMB = $sizeMB }
           }
-          if (-not (Test-Path $shaPath)) {
-            throw "Expected SHA-256 file not found: $shaPath"
-          }
 
-          $actualHash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash
-          $recordedLine = (Get-Content -Path $shaPath -Raw).Trim()
-          $expectedLine = "$actualHash  $zipName"
-          if ($recordedLine -ne $expectedLine) {
-            throw "SHA-256 mismatch! Expected '$expectedLine', got '$recordedLine'"
-          }
+          $setup = Verify-Artifact "710SWL-v$($env:VERSION)-win-x64-Setup.exe"
+          $zip = Verify-Artifact "710SWL-v$($env:VERSION)-win-x64-standalone.zip"
 
-          $sizeBytes = (Get-Item $zipPath).Length
-          Write-Host "Verified $zipName ($sizeBytes bytes), SHA-256: $actualHash"
+          "setup_path=$($setup.Path)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "setup_sha_path=$($setup.ShaPath)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "setup_name=$($setup.Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "setup_sha256=$($setup.Hash)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-          "zip_path=$zipPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "sha_path=$shaPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "zip_name=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "sha256=$actualHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zip_path=$($zip.Path)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zip_sha_path=$($zip.ShaPath)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zip_name=$($zip.Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zip_sha256=$($zip.Hash)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Generate release notes from CHANGELOG.md
         id: notes
@@ -114,8 +135,10 @@ jobs:
         env:
           VERSION: ${{ steps.meta.outputs.version }}
           TAG: ${{ steps.meta.outputs.tag }}
+          SETUP_NAME: ${{ steps.verify.outputs.setup_name }}
+          SETUP_SHA256: ${{ steps.verify.outputs.setup_sha256 }}
           ZIP_NAME: ${{ steps.verify.outputs.zip_name }}
-          SHA256: ${{ steps.verify.outputs.sha256 }}
+          ZIP_SHA256: ${{ steps.verify.outputs.zip_sha256 }}
           REPO: ${{ github.repository }}
         run: |
           $notesFile = Join-Path $env:RUNNER_TEMP "release-notes.md"
@@ -144,13 +167,14 @@ jobs:
             $body = "## 710 SWL $($env:TAG)"
           }
 
-          # Find previous v* tag for Full Changelog comparison link
           $prevTag = (git tag -l "v*" --sort=-v:refname | Where-Object { $_ -ne $env:TAG } | Select-Object -First 1)
           $footer = @(
             ""
-            "### Package Contents"
-            "- ``$($env:ZIP_NAME)`` — Windows x64 single-file executable (``710SWL.exe``, requires .NET 8 Desktop Runtime) plus ``README.md``, ``HELP.md``, ``CHANGELOG.md``, and ``LICENSE``."
-            "- ``$($env:ZIP_NAME).sha256`` — SHA-256 checksum (``$($env:SHA256)``)."
+            "### Downloads (Windows 10/11 x64 — Self-Contained .NET 10 LTS, No Runtime Install Required)"
+            "- **Windows Installer:** ``$($env:SETUP_NAME)`` — Per-user setup (no admin prompt), Start Menu & optional Desktop shortcut, clean uninstall, preserves settings in ``%LocalAppData%\710SWL``."
+            "  - SHA-256: ``$($env:SETUP_SHA256)``"
+            "- **Standalone Portable ZIP:** ``$($env:ZIP_NAME)`` — Unzip and run ``710SWL.exe`` anywhere with no installation required (includes ``README.md``, ``HELP.md``, ``CHANGELOG.md``, and ``LICENSE``)."
+            "  - SHA-256: ``$($env:ZIP_SHA256)``"
           )
           if ($prevTag) {
             $footer += ""
@@ -170,8 +194,10 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           COMMIT_SHA: ${{ github.sha }}
           TAG: ${{ steps.meta.outputs.tag }}
+          SETUP_PATH: ${{ steps.verify.outputs.setup_path }}
+          SETUP_SHA_PATH: ${{ steps.verify.outputs.setup_sha_path }}
           ZIP_PATH: ${{ steps.verify.outputs.zip_path }}
-          SHA_PATH: ${{ steps.verify.outputs.sha_path }}
+          ZIP_SHA_PATH: ${{ steps.verify.outputs.zip_sha_path }}
           NOTES_FILE: ${{ steps.notes.outputs.file }}
           IS_DRAFT: ${{ inputs.draft }}
           IS_PRERELEASE: ${{ inputs.prerelease }}
@@ -188,8 +214,10 @@ jobs:
 
           $ghArgs = @(
             "release", "create", $tag,
+            $env:SETUP_PATH,
+            $env:SETUP_SHA_PATH,
             $env:ZIP_PATH,
-            $env:SHA_PATH,
+            $env:ZIP_SHA_PATH,
             "--title", "710 SWL $tag",
             "--notes-file", $env:NOTES_FILE
           )

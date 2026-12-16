@@ -6,7 +6,7 @@
 
 ## 1. Initial Setup & CAT Connection
 
-1. **Install Prerequisites:** Ensure the [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) and Yaesu USB Virtual COM Port drivers are installed.
+1. **Install Prerequisites:** **710 SWL** bundles **.NET 10 LTS** (no separate .NET runtime download required). For live radio control, ensure the **Yaesu USB Virtual COM Port drivers** are installed.
 2. **Identify Your COM Port:** Connect your Yaesu FT-710 via USB and open Windows **Device Manager > Ports (COM & LPT)**. Note the **Enhanced COM Port** number (used for CAT control; the Standard COM port is used for PTT/CW/FSK).
 3. **Configure CAT Rate:** Verify the transceiver's CAT baud rate matches `CAT RATE` in **710 SWL** (default is `38400` bps on the FT-710).
 4. **Connect:** Click **SETTINGS ☰** at the bottom-right corner to open the slide-out Settings panel, choose your `CAT PORT` and `CAT RATE`, and click **CONNECT CAT** (you can also click the CAT status badge on the bottom bar to connect or disconnect with one click).
@@ -62,9 +62,10 @@
 
 ---
 
-## 6. Local Data & File Locations
+## 6. App Updates & Local Data Locations
 
-* **Settings & Cached Schedules:** Stored in `%LocalAppData%\710SWL\`. Deleting this folder resets window preferences and forces a fresh EiBi schedule cache on next launch.
+* **Automatic App Updates:** **710 SWL** checks GitHub Releases automatically on startup (configurable under **SETTINGS ☰ > APP UPDATES & ABOUT**) or whenever you click **CHECK FOR UPDATES**. When a new version is published, **710 SWL** displays the release notes, downloads the matching package for your installation type (**Windows Installer** or **Standalone Portable ZIP**), verifies its **SHA-256** checksum, and upgrades & relaunches automatically while keeping all user data intact.
+* **Settings, Favorites & Cached Schedules:** Stored in `%LocalAppData%\710SWL\`. Deleting this folder resets preferences and forces a fresh schedule cache on next launch.
 
 ---
 
@@ -75,7 +76,7 @@
 | **COM port opens, but frequency stays blank** | You likely selected the **Standard** COM port instead of the **Enhanced** COM port, or `CAT RATE` does not match the radio's menu setting (`38400` default). |
 | **Access to COM port denied** | Another program (WSJT-X, Ham Radio Deluxe, Log4OM, Omni-Rig) already has the Enhanced COM port open. Close the other program or use a virtual port splitter. |
 | **No stations appear on a known broadcast frequency** | Confirm your Windows system clock and time zone are accurate (so `UTC` matches actual UTC), or toggle **ALL HOURS & DAYS** to verify the station's schedule window. |
-| **App fails to start on a new PC** | Install the **.NET 8 Desktop Runtime (x64)** from Microsoft, or use the standalone `-SelfContained` release build. |
+| **Windows SmartScreen warning / won't launch** | Releases bundle **.NET 10 LTS** (no separate runtime install needed). If Windows SmartScreen appears on an unsigned build, click **More info** → **Run anyway**. |
 
 ---
 

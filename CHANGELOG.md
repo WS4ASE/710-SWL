@@ -2,6 +2,17 @@
 
 All notable changes to **710 SWL** will be documented in this file.
 
+## [1.3.0] - 2026-12-15
+
+### Added
+- **Built-In Self-Updater (GitHub Releases + SHA-256 Verification):** Added automatic startup update checks (toggleable) and a manual **CHECK FOR UPDATES** button in **SETTINGS ☰**, plus a bottom-bar **UPDATE** badge and FT-710-styled Update Available dialog with release notes, live download progress, and **Skip Version** / **Later** / **Update Now** controls. Automatically detects whether you are running the **Windows Installer** copy (runs `Setup.exe /SILENT /CLOSEAPPLICATIONS /relaunch=1`) or the **Standalone Portable ZIP** copy (extracts, swaps files, and relaunches `710SWL.exe`), and verifies every download against its published `.sha256` checksum before installing.
+- **Self-Contained Windows Installer (`710SWL-v1.3.0-win-x64-Setup.exe`):** Added a per-user Inno Setup 6 installer (no admin prompt required) with Start Menu and optional Desktop shortcuts, clean Windows *Installed Apps* uninstallation, and in-place upgrades that preserve user settings, favorites, and cached schedules in `%LocalAppData%\710SWL`.
+- **Self-Contained Standalone Portable ZIP (`710SWL-v1.3.0-win-x64-standalone.zip`):** Bundled the `.NET 10 LTS` runtime and native WPF libraries into a single compressed `710SWL.exe` so users can unzip and run on any Windows 10/11 x64 PC with zero separate runtime installation.
+
+### Changed
+- **Upgraded to .NET 10 LTS (`net10.0-windows`):** Migrated from `.NET 8` (End of Support November 2026) to `.NET 10 LTS` (supported through November 2028) and updated `System.IO.Ports` to `10.0.0`.
+- **Automated Release Pipeline:** Updated `build.ps1` and GitHub Actions (`release.yml`) to build and verify both the self-contained Windows Installer and Standalone ZIP with SHA-256 checksums.
+
 ## [1.2.0] - 2026-12-15
 
 ### Added
