@@ -184,12 +184,11 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-        <!-- ROW 0: FT-710 TOP S-METER + VFO-A / VFO-B DISPLAY PANEL -->
+        <!-- ROW 0: FT-710 TOP S-METER + VFO-A / VFO-B DISPLAY PANEL (matched to FT-710 screen) -->
         <Border Grid.Row="0" Background="#000000" BorderBrush="#262626" BorderThickness="1" Padding="10,6,14,6">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="315"/>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
@@ -230,102 +229,114 @@
                     </Line>
                 </Canvas>
 
-                <!-- Column 1: Authentic FT-710 VFO-A & VFO-B Mode Badges -->
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0,18,0">
-                    <Border Background="#303030" BorderBrush="#464646" BorderThickness="1" CornerRadius="4" Padding="4,2,4,4" Margin="0,0,0,8">
-                        <StackPanel>
-                            <TextBlock x:Name="VfoALabelText" Text="VFO-A" Foreground="#F8FCF8" FontWeight="Bold" FontStyle="Italic" FontSize="14" HorizontalAlignment="Center" Margin="0,0,0,2"/>
-                            <Border x:Name="VfoAModeBorder" Background="{StaticResource Ft710BlueBadgeBrush}" CornerRadius="3" Width="88" Padding="0,2">
-                                <TextBlock x:Name="ModeBadgeText" Text="USB" Foreground="#F8FCF8" FontWeight="Bold" FontSize="17" HorizontalAlignment="Center"/>
-                            </Border>
-                        </StackPanel>
-                    </Border>
+                <!-- Column 1: FT-710 Screen-Matched VFO-A (Top) & VFO-B (Bottom) Layout -->
+                <Grid Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
-                    <StackPanel>
-                        <TextBlock x:Name="VfoBLabelText" Text="VFO-B" Foreground="#808080" FontWeight="Bold" FontStyle="Italic" FontSize="13" HorizontalAlignment="Center" Margin="0,0,0,2"/>
-                        <Border x:Name="VfoBModeBorder" Background="#323696" CornerRadius="3" Width="88" Padding="0,1">
-                            <TextBlock x:Name="VfoBModeText" Text="USB" Foreground="#D8DCF8" FontWeight="Bold" FontSize="15" HorizontalAlignment="Center"/>
-                        </Border>
-                    </StackPanel>
-                </StackPanel>
+                    <!-- Top Row: Active VFO Mode Card + Large Slanted Frequency -->
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
 
-                <!-- Column 2: Authentic FT-710 Slanted Geometric Digital Frequency Readout -->
-                <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Grid HorizontalAlignment="Right" Margin="0,0,4,0">
-                        <!-- Interactive Scroll-Wheel Digits (double-click to type a frequency) -->
-                        <StackPanel x:Name="FreqDigitsPanel" Orientation="Horizontal" HorizontalAlignment="Right"
-                                    MouseLeftButtonDown="FreqDigitsPanel_MouseLeftButtonDown">
-                            <Border Background="#181828" BorderBrush="#6064F8" BorderThickness="1" CornerRadius="3" Padding="6,2" VerticalAlignment="Center" Margin="0,0,12,0"
-                                    Cursor="Hand" ToolTip="Click to type a frequency (or press F)" MouseLeftButtonDown="DirectFreqOpen_MouseDown">
-                                <TextBlock x:Name="ActiveVfoTagText" Text="VFO-A" Foreground="#6064F8" FontWeight="Bold" FontStyle="Italic" FontSize="13"/>
-                            </Border>
-                            <Border Style="{StaticResource FreqDigitBorder}" Tag="10000000" ToolTip="Scroll wheel: ±10 MHz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
-                                <TextBlock x:Name="Digit10MHz" Text="1" Style="{StaticResource FreqDigitText}"/>
-                            </Border>
-                            <Border Style="{StaticResource FreqDigitBorder}" Tag="1000000" ToolTip="Scroll wheel: ±1 MHz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
-                                <TextBlock x:Name="Digit1MHz" Text="4" Style="{StaticResource FreqDigitText}"/>
-                            </Border>
-                            <TextBlock Text="." Style="{StaticResource FreqDotText}"/>
-                            <Border Style="{StaticResource FreqDigitBorder}" Tag="100000" ToolTip="Scroll wheel: ±100 kHz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
-                                <TextBlock x:Name="Digit100kHz" Text="0" Style="{StaticResource FreqDigitText}"/>
-                            </Border>
-                            <Border Style="{StaticResource FreqDigitBorder}" Tag="10000" ToolTip="Scroll wheel: ±10 kHz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
-                                <TextBlock x:Name="Digit10kHz" Text="7" Style="{StaticResource FreqDigitText}"/>
-                            </Border>
-                            <Border Style="{StaticResource FreqDigitBorder}" Tag="1000" ToolTip="Scroll wheel: ±1 kHz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
-                                <TextBlock x:Name="Digit1kHz" Text="4" Style="{StaticResource FreqDigitText}"/>
-                            </Border>
-                            <TextBlock Text="." Style="{StaticResource FreqDotText}"/>
-                            <Border Style="{StaticResource FreqDigitBorder}" Tag="100" ToolTip="Scroll wheel: ±100 Hz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
-                                <TextBlock x:Name="Digit100Hz" Text="0" Style="{StaticResource FreqDigitText}"/>
-                            </Border>
-                            <Border Style="{StaticResource FreqDigitBorder}" Tag="10" ToolTip="Scroll wheel: ±10 Hz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
-                                <TextBlock x:Name="Digit10Hz" Text="0" Style="{StaticResource FreqDigitText}"/>
-                            </Border>
-                            <Border Style="{StaticResource FreqDigitBorder}" Tag="1" ToolTip="Scroll wheel: ±1 Hz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
-                                <TextBlock x:Name="Digit1Hz" Text="0" Style="{StaticResource FreqDigitText}"/>
-                            </Border>
-                        </StackPanel>
-
-                        <!-- Inline Direct Frequency Entry Bar -->
-                        <Border x:Name="DirectFreqPanel" Visibility="Collapsed" Background="#0D0C18" BorderBrush="#6064F8" BorderThickness="1.5" CornerRadius="4" Padding="10,6" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="ENTER FREQ:" Foreground="#F88000" FontWeight="Bold" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <TextBox x:Name="DirectFreqBox" Width="210" Background="#000000" Foreground="#F8FCF8" CaretBrush="#F88000"
-                                         BorderBrush="#6064F8" BorderThickness="1" FontFamily="Consolas" FontSize="22" FontWeight="Bold"
-                                         Padding="8,3" TextAlignment="Right"
-                                         ToolTip="Type kHz (e.g. 9420) or MHz (e.g. 9.420 or 7.355.000), then press Enter"
-                                         KeyDown="DirectFreqBox_KeyDown"/>
-                                <Button Content="TUNE" Style="{StaticResource FtSoftKeyButton}" Padding="12,5" FontSize="13" BorderBrush="#6064F8" Margin="8,0,4,0" Click="DirectFreqApplyBtn_Click"/>
-                                <Button Content="✕" Style="{StaticResource FtMiniKeyButton}" Padding="9,5" FontSize="13" ToolTip="Cancel (Esc)" Click="DirectFreqCancelBtn_Click"/>
+                        <Border Grid.Column="0" Background="#303030" BorderBrush="#464646" BorderThickness="1" CornerRadius="4"
+                                Padding="5,2,5,4" VerticalAlignment="Center" Margin="0,0,18,0"
+                                Cursor="Hand" ToolTip="Click to type a frequency (or press F)" MouseLeftButtonDown="DirectFreqOpen_MouseDown">
+                            <StackPanel>
+                                <TextBlock x:Name="VfoALabelText" Text="VFO-A" Foreground="#F8FCF8" FontWeight="Bold" FontStyle="Italic" FontSize="14" HorizontalAlignment="Center" Margin="0,0,0,2"/>
+                                <Border x:Name="VfoAModeBorder" Background="{StaticResource Ft710BlueBadgeBrush}" CornerRadius="3" Width="90" Padding="0,2">
+                                    <TextBlock x:Name="ModeBadgeText" Text="USB" Foreground="#F8FCF8" FontWeight="Bold" FontSize="17" HorizontalAlignment="Center"/>
+                                </Border>
                             </StackPanel>
                         </Border>
+
+                        <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0">
+                            <!-- Interactive Scroll-Wheel Digits (double-click to type a frequency) -->
+                            <StackPanel x:Name="FreqDigitsPanel" Orientation="Horizontal" HorizontalAlignment="Right"
+                                        MouseLeftButtonDown="FreqDigitsPanel_MouseLeftButtonDown">
+                                <TextBlock x:Name="ActiveVfoTagText" Visibility="Collapsed" Text="VFO-A"/>
+                                <Border Style="{StaticResource FreqDigitBorder}" Tag="10000000" ToolTip="Scroll wheel: ±10 MHz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
+                                    <TextBlock x:Name="Digit10MHz" Text="1" Style="{StaticResource FreqDigitText}"/>
+                                </Border>
+                                <Border Style="{StaticResource FreqDigitBorder}" Tag="1000000" ToolTip="Scroll wheel: ±1 MHz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
+                                    <TextBlock x:Name="Digit1MHz" Text="4" Style="{StaticResource FreqDigitText}"/>
+                                </Border>
+                                <TextBlock Text="." Style="{StaticResource FreqDotText}"/>
+                                <Border Style="{StaticResource FreqDigitBorder}" Tag="100000" ToolTip="Scroll wheel: ±100 kHz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
+                                    <TextBlock x:Name="Digit100kHz" Text="0" Style="{StaticResource FreqDigitText}"/>
+                                </Border>
+                                <Border Style="{StaticResource FreqDigitBorder}" Tag="10000" ToolTip="Scroll wheel: ±10 kHz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
+                                    <TextBlock x:Name="Digit10kHz" Text="7" Style="{StaticResource FreqDigitText}"/>
+                                </Border>
+                                <Border Style="{StaticResource FreqDigitBorder}" Tag="1000" ToolTip="Scroll wheel: ±1 kHz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
+                                    <TextBlock x:Name="Digit1kHz" Text="4" Style="{StaticResource FreqDigitText}"/>
+                                </Border>
+                                <TextBlock Text="." Style="{StaticResource FreqDotText}"/>
+                                <Border Style="{StaticResource FreqDigitBorder}" Tag="100" ToolTip="Scroll wheel: ±100 Hz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
+                                    <TextBlock x:Name="Digit100Hz" Text="0" Style="{StaticResource FreqDigitText}"/>
+                                </Border>
+                                <Border Style="{StaticResource FreqDigitBorder}" Tag="10" ToolTip="Scroll wheel: ±10 Hz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
+                                    <TextBlock x:Name="Digit10Hz" Text="0" Style="{StaticResource FreqDigitText}"/>
+                                </Border>
+                                <Border Style="{StaticResource FreqDigitBorder}" Tag="1" ToolTip="Scroll wheel: ±1 Hz (Double-click to type)" PreviewMouseWheel="FreqDigit_PreviewMouseWheel">
+                                    <TextBlock x:Name="Digit1Hz" Text="0" Style="{StaticResource FreqDigitText}"/>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Inline Direct Frequency Entry Bar -->
+                            <Border x:Name="DirectFreqPanel" Visibility="Collapsed" Background="#0D0C18" BorderBrush="#6064F8" BorderThickness="1.5" CornerRadius="4" Padding="10,6" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="ENTER FREQ:" Foreground="#F88000" FontWeight="Bold" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBox x:Name="DirectFreqBox" Width="210" Background="#000000" Foreground="#F8FCF8" CaretBrush="#F88000"
+                                             BorderBrush="#6064F8" BorderThickness="1" FontFamily="Consolas" FontSize="22" FontWeight="Bold"
+                                             Padding="8,3" TextAlignment="Right"
+                                             ToolTip="Type kHz (e.g. 9420) or MHz (e.g. 9.420 or 7.355.000), then press Enter"
+                                             KeyDown="DirectFreqBox_KeyDown"/>
+                                    <Button Content="TUNE" Style="{StaticResource FtSoftKeyButton}" Padding="12,5" FontSize="13" BorderBrush="#6064F8" Margin="8,0,4,0" Click="DirectFreqApplyBtn_Click"/>
+                                    <Button Content="✕" Style="{StaticResource FtMiniKeyButton}" Padding="9,5" FontSize="13" ToolTip="Cancel (Esc)" Click="DirectFreqCancelBtn_Click"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                     </Grid>
 
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0">
-                        <TextBlock x:Name="SubVfoTagText" Text="VFO-B" Foreground="#808080" FontWeight="Bold" FontStyle="Italic" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock x:Name="VfoBFreqText" Text="14.231.000" Foreground="#808080" FontFamily="{StaticResource Ft710FreqFont}" FontSize="26" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock.LayoutTransform>
-                                <TransformGroup>
-                                    <ScaleTransform ScaleX="1.08" ScaleY="1.0"/>
-                                    <SkewTransform AngleX="-13"/>
-                                </TransformGroup>
-                            </TextBlock.LayoutTransform>
-                        </TextBlock>
+                    <!-- Bottom Row: Sub-VFO Mode Pill + Sub-VFO Frequency + FREQ / A/B SWAP / UTC Clock -->
+                    <DockPanel Grid.Row="1" Margin="0,4,0,0" LastChildFill="False">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                                <TextBlock x:Name="VfoBLabelText" Text="VFO-B" Foreground="#F8FCF8" FontWeight="Bold" FontStyle="Italic" FontSize="12" HorizontalAlignment="Center" Margin="0,0,0,1"/>
+                                <Border x:Name="VfoBModeBorder" Background="#323696" CornerRadius="3" Width="82" Padding="0,1">
+                                    <TextBlock x:Name="VfoBModeText" Text="USB" Foreground="#D8DCF8" FontWeight="Bold" FontSize="13.5" HorizontalAlignment="Center"/>
+                                </Border>
+                            </StackPanel>
 
-                        <Button x:Name="DirectFreqBtn" Content="FREQ" ToolTip="Type a frequency directly in kHz or MHz (Shortcut: F)"
-                                Style="{StaticResource FtSoftKeyButton}" Padding="10,4" FontSize="12.5"
-                                BorderBrush="#F88000" Margin="0,0,6,0" Click="DirectFreqBtn_Click"/>
+                            <TextBlock x:Name="SubVfoTagText" Visibility="Collapsed" Text="VFO-B"/>
+                            <TextBlock x:Name="VfoBFreqText" Text="14.231.000" Foreground="#808080" FontFamily="{StaticResource Ft710FreqFont}" FontSize="26" VerticalAlignment="Center" Margin="0,0,14,0">
+                                <TextBlock.LayoutTransform>
+                                    <TransformGroup>
+                                        <ScaleTransform ScaleX="1.08" ScaleY="1.0"/>
+                                        <SkewTransform AngleX="-13"/>
+                                    </TransformGroup>
+                                </TextBlock.LayoutTransform>
+                            </TextBlock>
 
-                        <Button x:Name="SwapVfoBtn" Content="A/B SWAP" ToolTip="Switch Active VFO-A / VFO-B on FT-710 (CAT: SV;)"
-                                Style="{StaticResource FtSoftKeyButton}" Padding="12,4" FontSize="12.5"
-                                BorderBrush="#6064F8" Margin="0,0,10,0" Click="SwapVfoBtn_Click"/>
+                            <Button x:Name="DirectFreqBtn" Content="FREQ" ToolTip="Type a frequency directly in kHz or MHz (Shortcut: F)"
+                                    Style="{StaticResource FtSoftKeyButton}" Padding="10,4" FontSize="12.5"
+                                    BorderBrush="#F88000" Margin="0,0,6,0" Click="DirectFreqBtn_Click"/>
 
-                        <Border Background="#080408" BorderBrush="#808080" BorderThickness="1.2" CornerRadius="4" Padding="9,3" VerticalAlignment="Center">
-                            <TextBlock x:Name="UtcClockText" Text="MON 00:00:00Z" Foreground="#F88000" FontFamily="Consolas" FontSize="14" FontWeight="Bold"/>
-                        </Border>
-                    </StackPanel>
-                </StackPanel>
+                            <Button x:Name="SwapVfoBtn" Content="A/B SWAP" ToolTip="Switch Active VFO-A / VFO-B on FT-710 (CAT: SV;)"
+                                    Style="{StaticResource FtSoftKeyButton}" Padding="12,4" FontSize="12.5"
+                                    BorderBrush="#6064F8" Margin="0,0,10,0" Click="SwapVfoBtn_Click"/>
+
+                            <Border Background="#080408" BorderBrush="#808080" BorderThickness="1.2" CornerRadius="4" Padding="9,3" VerticalAlignment="Center">
+                                <TextBlock x:Name="UtcClockText" Text="MON 00:00:00Z" Foreground="#F88000" FontFamily="Consolas" FontSize="14" FontWeight="Bold"/>
+                            </Border>
+                        </StackPanel>
+                    </DockPanel>
+                </Grid>
             </Grid>
         </Border>
 
@@ -381,7 +392,7 @@
                     </UniformGrid>
                 </Grid>
 
-                <!-- Line 1: Band Buttons Row -->
+                <!-- Line 1: Fixed-Width Band Buttons Row -->
                 <Grid Grid.Row="1" Margin="0,0,0,5">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="48"/>
@@ -398,41 +409,41 @@
                                 ToolTip="Show FT-710 Amateur (HAM) band buttons" Click="BandBankHamBtn_Click"/>
                     </StackPanel>
 
-                    <UniformGrid x:Name="SwlBandsPanel" Grid.Column="2" Rows="1">
-                        <Button Content="MW" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|1000000|530000|1700000|MW" ToolTip="Medium Wave (530–1700 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="120m" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|2300000|2300000|2495000|120m" ToolTip="120m Broadcast Band (2300–2495 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="90m" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|3200000|3200000|3400000|90m" ToolTip="90m Broadcast Band (3200–3400 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="75m" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|3900000|3900000|4000000|75m" ToolTip="75m Broadcast Band (3900–4000 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="60m" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|4750000|4750000|5060000|60m" ToolTip="60m Tropical Band (4750–5060 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="49m" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|5900000|5900000|6200000|49m" ToolTip="49m Broadcast Band (5900–6200 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="41m" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|7200000|7200000|7450000|41m" ToolTip="41m Broadcast Band (7200–7450 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="31m" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|9400000|9400000|9900000|31m" ToolTip="31m Broadcast Band (9400–9900 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="25m" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|11600000|11600000|12100000|25m" ToolTip="25m Broadcast Band (11600–12100 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="22m" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|13570000|13570000|13870000|22m" ToolTip="22m Broadcast Band (13570–13870 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="19m" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|15100000|15100000|15800000|19m" ToolTip="19m Broadcast Band (15100–15800 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="16m" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|17480000|17480000|17900000|16m" ToolTip="16m Broadcast Band (17480–17900 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="15m" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|18900000|18900000|19020000|15m" ToolTip="15m Broadcast Band (18900–19020 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="13m" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|21450000|21450000|21850000|13m" ToolTip="13m Broadcast Band (21450–21850 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="11m" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|25670000|25670000|26100000|11m" ToolTip="11m Broadcast Band (25670–26100 kHz, AM)" Click="BandBtn_Click"/>
-                    </UniformGrid>
+                    <StackPanel x:Name="SwlBandsPanel" Grid.Column="2" Orientation="Horizontal">
+                        <Button Content="MW" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|1000000|530000|1700000|MW" ToolTip="Medium Wave (530–1700 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="120m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|2300000|2300000|2495000|120m" ToolTip="120m Broadcast Band (2300–2495 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="90m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|3200000|3200000|3400000|90m" ToolTip="90m Broadcast Band (3200–3400 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="75m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|3900000|3900000|4000000|75m" ToolTip="75m Broadcast Band (3900–4000 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="60m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|4750000|4750000|5060000|60m" ToolTip="60m Tropical Band (4750–5060 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="49m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|5900000|5900000|6200000|49m" ToolTip="49m Broadcast Band (5900–6200 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="41m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|7200000|7200000|7450000|41m" ToolTip="41m Broadcast Band (7200–7450 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="31m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|9400000|9400000|9900000|31m" ToolTip="31m Broadcast Band (9400–9900 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="25m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|11600000|11600000|12100000|25m" ToolTip="25m Broadcast Band (11600–12100 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="22m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|13570000|13570000|13870000|22m" ToolTip="22m Broadcast Band (13570–13870 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="19m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|15100000|15100000|15800000|19m" ToolTip="19m Broadcast Band (15100–15800 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="16m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|17480000|17480000|17900000|16m" ToolTip="16m Broadcast Band (17480–17900 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="15m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|18900000|18900000|19020000|15m" ToolTip="15m Broadcast Band (18900–19020 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="13m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|21450000|21450000|21850000|13m" ToolTip="13m Broadcast Band (21450–21850 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="11m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|25670000|25670000|26100000|11m" ToolTip="11m Broadcast Band (25670–26100 kHz, AM)" Click="BandBtn_Click"/>
+                    </StackPanel>
 
-                    <UniformGrid x:Name="HamBandsPanel" Grid.Column="2" Rows="1" Visibility="Collapsed">
-                        <Button Content="160m" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|00|1840000|1800000|2000000|160m|LSB" ToolTip="160m Amateur Band (FT-710 CAT: BS00;)" Click="BandBtn_Click"/>
-                        <Button Content="80m" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|01|3573000|3500000|4000000|80m|LSB" ToolTip="80m Amateur Band (FT-710 CAT: BS01;)" Click="BandBtn_Click"/>
-                        <Button Content="60m" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|02|5357000|5300000|5450000|60m|USB" ToolTip="60m Amateur Band (FT-710 CAT: BS02;)" Click="BandBtn_Click"/>
-                        <Button Content="40m" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|03|7074000|7000000|7300000|40m|LSB" ToolTip="40m Amateur Band (FT-710 CAT: BS03;)" Click="BandBtn_Click"/>
-                        <Button Content="30m" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|04|10136000|10100000|10150000|30m|USB" ToolTip="30m Amateur Band (FT-710 CAT: BS04;)" Click="BandBtn_Click"/>
-                        <Button Content="20m" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|05|14074000|14000000|14350000|20m|USB" ToolTip="20m Amateur Band (FT-710 CAT: BS05;)" Click="BandBtn_Click"/>
-                        <Button Content="17m" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|06|18100000|18068000|18168000|17m|USB" ToolTip="17m Amateur Band (FT-710 CAT: BS06;)" Click="BandBtn_Click"/>
-                        <Button Content="15m" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|07|21074000|21000000|21450000|15m|USB" ToolTip="15m Amateur Band (FT-710 CAT: BS07;)" Click="BandBtn_Click"/>
-                        <Button Content="12m" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|08|24915000|24890000|24990000|12m|USB" ToolTip="12m Amateur Band (FT-710 CAT: BS08;)" Click="BandBtn_Click"/>
-                        <Button Content="10m" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|09|28074000|28000000|29700000|10m|USB" ToolTip="10m Amateur Band (FT-710 CAT: BS09;)" Click="BandBtn_Click"/>
-                        <Button Content="6m" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|10|50313000|50000000|54000000|6m|USB" ToolTip="6m Amateur Band (FT-710 CAT: BS10;)" Click="BandBtn_Click"/>
-                        <Button Content="GEN" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|11|10000000|0|0|GEN|AM" ToolTip="General Coverage Band (FT-710 CAT: BS11;)" Click="BandBtn_Click"/>
-                    </UniformGrid>
+                    <StackPanel x:Name="HamBandsPanel" Grid.Column="2" Orientation="Horizontal" Visibility="Collapsed">
+                        <Button Content="160m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|00|1840000|1800000|2000000|160m|LSB" ToolTip="160m Amateur Band (FT-710 CAT: BS00;)" Click="BandBtn_Click"/>
+                        <Button Content="80m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|01|3573000|3500000|4000000|80m|LSB" ToolTip="80m Amateur Band (FT-710 CAT: BS01;)" Click="BandBtn_Click"/>
+                        <Button Content="60m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|02|5357000|5300000|5450000|60m|USB" ToolTip="60m Amateur Band (FT-710 CAT: BS02;)" Click="BandBtn_Click"/>
+                        <Button Content="40m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|03|7074000|7000000|7300000|40m|LSB" ToolTip="40m Amateur Band (FT-710 CAT: BS03;)" Click="BandBtn_Click"/>
+                        <Button Content="30m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|04|10136000|10100000|10150000|30m|USB" ToolTip="30m Amateur Band (FT-710 CAT: BS04;)" Click="BandBtn_Click"/>
+                        <Button Content="20m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|05|14074000|14000000|14350000|20m|USB" ToolTip="20m Amateur Band (FT-710 CAT: BS05;)" Click="BandBtn_Click"/>
+                        <Button Content="17m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|06|18100000|18068000|18168000|17m|USB" ToolTip="17m Amateur Band (FT-710 CAT: BS06;)" Click="BandBtn_Click"/>
+                        <Button Content="15m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|07|21074000|21000000|21450000|15m|USB" ToolTip="15m Amateur Band (FT-710 CAT: BS07;)" Click="BandBtn_Click"/>
+                        <Button Content="12m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|08|24915000|24890000|24990000|12m|USB" ToolTip="12m Amateur Band (FT-710 CAT: BS08;)" Click="BandBtn_Click"/>
+                        <Button Content="10m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|09|28074000|28000000|29700000|10m|USB" ToolTip="10m Amateur Band (FT-710 CAT: BS09;)" Click="BandBtn_Click"/>
+                        <Button Content="6m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|10|50313000|50000000|54000000|6m|USB" ToolTip="6m Amateur Band (FT-710 CAT: BS10;)" Click="BandBtn_Click"/>
+                        <Button Content="GEN" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|11|10000000|0|0|GEN|AM" ToolTip="General Coverage Band (FT-710 CAT: BS11;)" Click="BandBtn_Click"/>
+                    </StackPanel>
                 </Grid>
 
-                <!-- Line 2: Mode Buttons Row -->
+                <!-- Line 2: Fixed-Width Mode Buttons Row (Voice & CW only; data modes removed) -->
                 <Grid Grid.Row="2">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="48"/>
@@ -441,22 +452,16 @@
 
                     <TextBlock Grid.Column="0" Text="MODE" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
 
-                    <UniformGrid x:Name="ModeButtonsPanel" Grid.Column="1" Rows="1">
-                        <Button Content="AM" Style="{StaticResource FtMiniKeyButton}" Tag="5|AM" ToolTip="Set active VFO to AM" Click="ModeBtn_Click"/>
-                        <Button Content="AM-N" Style="{StaticResource FtMiniKeyButton}" Tag="D|AM-N" ToolTip="Set active VFO to AM Narrow" Click="ModeBtn_Click"/>
-                        <Button Content="LSB" Style="{StaticResource FtMiniKeyButton}" Tag="1|LSB" ToolTip="Set active VFO to Lower Sideband" Click="ModeBtn_Click"/>
-                        <Button Content="USB" Style="{StaticResource FtMiniKeyButton}" Tag="2|USB" ToolTip="Set active VFO to Upper Sideband" Click="ModeBtn_Click"/>
-                        <Button Content="CW-U" Style="{StaticResource FtMiniKeyButton}" Tag="3|CW-U" ToolTip="Set active VFO to CW-USB" Click="ModeBtn_Click"/>
-                        <Button Content="CW-L" Style="{StaticResource FtMiniKeyButton}" Tag="7|CW-L" ToolTip="Set active VFO to CW-LSB" Click="ModeBtn_Click"/>
-                        <Button Content="FM" Style="{StaticResource FtMiniKeyButton}" Tag="4|FM" ToolTip="Set active VFO to FM" Click="ModeBtn_Click"/>
-                        <Button Content="FM-N" Style="{StaticResource FtMiniKeyButton}" Tag="B|FM-N" ToolTip="Set active VFO to FM Narrow" Click="ModeBtn_Click"/>
-                        <Button Content="DATA-U" Style="{StaticResource FtMiniKeyButton}" Tag="C|DATA-U" ToolTip="Set active VFO to DATA-USB" Click="ModeBtn_Click"/>
-                        <Button Content="DATA-L" Style="{StaticResource FtMiniKeyButton}" Tag="8|DATA-L" ToolTip="Set active VFO to DATA-LSB" Click="ModeBtn_Click"/>
-                        <Button Content="RTTY-L" Style="{StaticResource FtMiniKeyButton}" Tag="6|RTTY-L" ToolTip="Set active VFO to RTTY-LSB" Click="ModeBtn_Click"/>
-                        <Button Content="RTTY-U" Style="{StaticResource FtMiniKeyButton}" Tag="9|RTTY-U" ToolTip="Set active VFO to RTTY-USB" Click="ModeBtn_Click"/>
-                        <Button Content="DATA-FM" Style="{StaticResource FtMiniKeyButton}" Tag="A|DATA-FM" ToolTip="Set active VFO to DATA-FM" Click="ModeBtn_Click"/>
-                        <Button Content="PSK" Style="{StaticResource FtMiniKeyButton}" Tag="E|PSK" ToolTip="Set active VFO to PSK" Click="ModeBtn_Click"/>
-                    </UniformGrid>
+                    <StackPanel x:Name="ModeButtonsPanel" Grid.Column="1" Orientation="Horizontal">
+                        <Button Content="AM" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="5|AM" ToolTip="Set active VFO to AM" Click="ModeBtn_Click"/>
+                        <Button Content="AM-N" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="D|AM-N" ToolTip="Set active VFO to AM Narrow" Click="ModeBtn_Click"/>
+                        <Button Content="LSB" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="1|LSB" ToolTip="Set active VFO to Lower Sideband" Click="ModeBtn_Click"/>
+                        <Button Content="USB" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="2|USB" ToolTip="Set active VFO to Upper Sideband" Click="ModeBtn_Click"/>
+                        <Button Content="CW-U" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="3|CW-U" ToolTip="Set active VFO to CW-USB" Click="ModeBtn_Click"/>
+                        <Button Content="CW-L" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="7|CW-L" ToolTip="Set active VFO to CW-LSB" Click="ModeBtn_Click"/>
+                        <Button Content="FM" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="4|FM" ToolTip="Set active VFO to FM" Click="ModeBtn_Click"/>
+                        <Button Content="FM-N" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="B|FM-N" ToolTip="Set active VFO to FM Narrow" Click="ModeBtn_Click"/>
+                    </StackPanel>
                 </Grid>
             </Grid>
         </Border>
