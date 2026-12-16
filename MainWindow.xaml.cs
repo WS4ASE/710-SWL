@@ -2042,9 +2042,7 @@ namespace FT710Monitor
                 {
                     _suppressPollUntilUtc = DateTime.UtcNow.AddMilliseconds(350);
                     string freqCmd = _isVfoBActive ? $"FB{freqHz:D9};" : $"FA{freqHz:D9};";
-                    string modeCmd = modeCode.HasValue
-                        ? (_isVfoBActive ? $"MD1{modeCode.Value};" : $"MD0{modeCode.Value};")
-                        : "";
+                    string modeCmd = modeCode.HasValue ? $"MD0{modeCode.Value};" : "";
                     _serialPort.DiscardInBuffer();
                     _serialPort.Write(freqCmd + modeCmd);
                     string modeSuffix = string.IsNullOrWhiteSpace(modeName) ? "" : $" {modeName}";
@@ -2744,7 +2742,7 @@ namespace FT710Monitor
                     {
                         _suppressPollUntilUtc = DateTime.UtcNow.AddMilliseconds(350);
                         string catCommand = _isVfoBActive
-                            ? $"FB{freqHz:D9};MD15;"
+                            ? $"FB{freqHz:D9};MD05;"
                             : $"FA{freqHz:D9};MD05;";
                         _serialPort.DiscardInBuffer();
                         _serialPort.Write(catCommand);
@@ -2833,9 +2831,7 @@ namespace FT710Monitor
                 try
                 {
                     _suppressPollUntilUtc = DateTime.UtcNow.AddMilliseconds(350);
-                    string catCommand = _isVfoBActive
-                        ? $"MD1{modeCode};"
-                        : $"MD0{modeCode};";
+                    string catCommand = $"MD0{modeCode};";
                     _serialPort.DiscardInBuffer();
                     _serialPort.Write(catCommand);
                     StatusText.Text = $"Set {vfoLabel} mode to {modeName}.";
@@ -2901,6 +2897,9 @@ namespace FT710Monitor
             _serialPort.DiscardInBuffer();
             _serialPort.Write("VS;FA;MD0;FB;MD1;SM0;");
 
+            string? mainMode = null;
+            string? subMode = null;
+
             for (int i = 0; i < 6; i++)
             {
                 if (_serialPort.BytesToRead == 0)
@@ -2917,7 +2916,7 @@ namespace FT710Monitor
                 }
                 else if (resp.StartsWith("MD0") && resp.Length >= 4)
                 {
-                    _modeA = DecodeYaesuMode(resp[3]);
+                    mainMode = DecodeYaesuMode(resp[3]);
                 }
                 else if (resp.StartsWith("FB") && long.TryParse(resp.Substring(2), out long freqB))
                 {
@@ -2925,12 +2924,24 @@ namespace FT710Monitor
                 }
                 else if (resp.StartsWith("MD1") && resp.Length >= 4)
                 {
-                    _modeB = DecodeYaesuMode(resp[3]);
+                    subMode = DecodeYaesuMode(resp[3]);
                 }
                 else if (resp.StartsWith("SM0") && int.TryParse(resp.Substring(3), out int smVal))
                 {
                     UpdateSMeter(smVal);
                 }
+            }
+
+            // On the FT-710, MD0; is always the MAIN (active) VFO mode and MD1; is always the SUB (standby) VFO mode.
+            if (_isVfoBActive)
+            {
+                if (mainMode != null) _modeB = mainMode;
+                if (subMode != null) _modeA = subMode;
+            }
+            else
+            {
+                if (mainMode != null) _modeA = mainMode;
+                if (subMode != null) _modeB = subMode;
             }
 
             RefreshVfoDisplay();

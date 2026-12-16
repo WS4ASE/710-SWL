@@ -2,7 +2,7 @@
   <img src="Assets/710SWL-512.png" alt="710 SWL Icon" width="96" height="96">
 </p>
 
-# 710 SWL (v1.3.3)
+# 710 SWL (v1.3.4)
 
 An unofficial Windows desktop HF broadcast schedule and CAT monitor for the Yaesu FT-710 transceiver.
 
