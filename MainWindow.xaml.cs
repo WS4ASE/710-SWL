@@ -516,6 +516,7 @@ namespace FT710Monitor
         private bool _showingFavorites = false;
         private double _spectrumSpanKhz = 100.0;
         private double? _spectrumHoverX = null;
+        private Shapes.Line? _spectrumHoverLine = null;
         private bool _isSettingsOpen = false;
 
         private const string IlgDownloadPageUrl = "https://www.ilgradio.com/Download/databases/A-B-database.html";
@@ -3003,8 +3004,13 @@ namespace FT710Monitor
             if (steps == 0)
                 return;
 
+            StepActiveVfoByHz(steps * stepHz, FormatStepLabel(stepHz));
+        }
+
+        private void StepActiveVfoByHz(long deltaHz, string stepLabel)
+        {
             long activeHz = _isVfoBActive ? _freqBHz : _freqAHz;
-            long newFreqHz = Math.Clamp(activeHz + (steps * stepHz), MinFreqHz, MaxFreqHz);
+            long newFreqHz = Math.Clamp(activeHz + deltaHz, MinFreqHz, MaxFreqHz);
             if (newFreqHz == activeHz)
                 return;
 
@@ -3014,7 +3020,6 @@ namespace FT710Monitor
                 _freqAHz = newFreqHz;
 
             string vfoLabel = _isVfoBActive ? "VFO-B" : "VFO-A";
-            string stepLabel = FormatStepLabel(stepHz);
 
             if (_serialPort != null && _serialPort.IsOpen)
             {
@@ -3527,22 +3532,35 @@ namespace FT710Monitor
 
         private void SpectrumCanvas_SizeChanged(object sender, SizeChangedEventArgs e) => RenderSpectrumDisplay();
 
+        private void SpectrumCanvas_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            e.Handled = true;
+            int steps = e.Delta / Mouse.MouseWheelDeltaForOneLine;
+            if (steps == 0 && e.Delta != 0)
+                steps = Math.Sign(e.Delta);
+            if (steps == 0)
+                return;
+
+            StepActiveVfoByHz(steps * 1_000L, "1 kHz");
+        }
+
         private void SpectrumCanvas_MouseLeave(object sender, MouseEventArgs e)
         {
             _spectrumHoverX = null;
             if (SpectrumHoverText != null) SpectrumHoverText.Text = "";
-            RenderSpectrumDisplay();
+            if (_spectrumHoverLine != null) _spectrumHoverLine.Visibility = Visibility.Collapsed;
         }
 
         private void SpectrumCanvas_MouseMove(object sender, MouseEventArgs e)
         {
             if (SpectrumCanvas == null || SpectrumCanvas.ActualWidth <= 10) return;
             Point pos = e.GetPosition(SpectrumCanvas);
-            _spectrumHoverX = pos.X;
+            double hx = Math.Clamp(pos.X, 0, SpectrumCanvas.ActualWidth);
+            _spectrumHoverX = hx;
 
             double centerKhz = (_isVfoBActive ? _freqBHz : _freqAHz) / 1000.0;
             double minKhz = centerKhz - _spectrumSpanKhz;
-            double hoverKhz = minKhz + (pos.X / SpectrumCanvas.ActualWidth) * (_spectrumSpanKhz * 2.0);
+            double hoverKhz = minKhz + (hx / SpectrumCanvas.ActualWidth) * (_spectrumSpanKhz * 2.0);
             var nearest = FindNearestSpectrumStation(hoverKhz, SpectrumCanvas.ActualWidth);
 
             if (SpectrumHoverText != null)
@@ -3552,13 +3570,19 @@ namespace FT710Monitor
                     : $"{hoverKhz:F1} kHz";
             }
 
-            RenderSpectrumDisplay();
+            if (_spectrumHoverLine != null)
+            {
+                _spectrumHoverLine.X1 = hx;
+                _spectrumHoverLine.X2 = hx;
+                _spectrumHoverLine.Visibility = Visibility.Visible;
+            }
         }
 
         private void SpectrumCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             if (SpectrumCanvas == null || SpectrumCanvas.ActualWidth <= 10) return;
-            double x = e.GetPosition(SpectrumCanvas).X;
+            e.Handled = true;
+            double x = Math.Clamp(e.GetPosition(SpectrumCanvas).X, 0, SpectrumCanvas.ActualWidth);
             double centerKhz = (_isVfoBActive ? _freqBHz : _freqAHz) / 1000.0;
             double minKhz = centerKhz - _spectrumSpanKhz;
             double clickedKhz = minKhz + (x / SpectrumCanvas.ActualWidth) * (_spectrumSpanKhz * 2.0);
@@ -3817,18 +3841,17 @@ namespace FT710Monitor
             };
             SpectrumCanvas.Children.Add(tri);
 
-            // 6. Optional hover crosshair
-            if (_spectrumHoverX.HasValue)
+            // 6. Dedicated hover crosshair line (updated on MouseMove without re-rendering canvas)
+            double hx = _spectrumHoverX.HasValue ? Math.Clamp(_spectrumHoverX.Value, 0, w) : 0;
+            _spectrumHoverLine = new Shapes.Line
             {
-                double hx = Math.Clamp(_spectrumHoverX.Value, 0, w);
-                SpectrumCanvas.Children.Add(new Shapes.Line
-                {
-                    X1 = hx, Y1 = 0, X2 = hx, Y2 = plotBottom,
-                    Stroke = new SolidColorBrush(Color.FromArgb(140, 136, 164, 255)),
-                    StrokeThickness = 1,
-                    StrokeDashArray = new DoubleCollection { 3, 3 }
-                });
-            }
+                X1 = hx, Y1 = 0, X2 = hx, Y2 = plotBottom,
+                Stroke = new SolidColorBrush(Color.FromArgb(140, 136, 164, 255)),
+                StrokeThickness = 1,
+                StrokeDashArray = new DoubleCollection { 3, 3 },
+                Visibility = _spectrumHoverX.HasValue ? Visibility.Visible : Visibility.Collapsed
+            };
+            SpectrumCanvas.Children.Add(_spectrumHoverLine);
         }
 
         private static (Brush Background, Brush Foreground) GetFt710ModeColors(string mode)
