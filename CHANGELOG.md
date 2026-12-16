@@ -2,6 +2,11 @@
 
 All notable changes to **710 SWL** will be documented in this file.
 
+## [1.3.4] - 2026-12-16
+
+### Fixed
+- **VFO-A / VFO-B Mode Synchronization:** Fixed `ReadRadioState()`, `ModeBtn_Click()`, `TuneActiveVfo()`, and `BandBtn_Click()` so `MD0;` (MAIN/active VFO) and `MD1;` (SUB/standby VFO) always map to the active and standby VFOs rather than hardcoding `MD0` to VFO-A and `MD1` to VFO-B. Changing the active VFO mode on the radio or in the app now updates the active VFO badge in sync when either `VFO-A` or `VFO-B` is active.
+
 ## [1.3.3] - 2026-12-16
 
 ### Changed
