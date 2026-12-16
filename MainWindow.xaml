@@ -56,10 +56,10 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
+                            <Border Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="4"
+                                CornerRadius="0"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -81,7 +81,7 @@
         <Style x:Key="FtMiniKeyButton" TargetType="Button">
             <Setter Property="Background" Value="{StaticResource Ft710SoftKeyBrush}"/>
             <Setter Property="Foreground" Value="#E4E4E4"/>
-            <Setter Property="BorderBrush" Value="#3E3E3E"/>
+            <Setter Property="BorderBrush" Value="#060606"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="4,4"/>
             <Setter Property="Margin" Value="2,0"/>
@@ -94,7 +94,7 @@
                         <Border Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="3"
+                                CornerRadius="0"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -114,6 +114,7 @@
         </Style>
 
         <Style x:Key="FtSegmentedKeyButton" TargetType="Button" BasedOn="{StaticResource FtMiniKeyButton}">
+            <Setter Property="BorderBrush" Value="#060606"/>
             <Setter Property="Margin" Value="-1,0,0,0"/>
             <Setter Property="Padding" Value="4,5"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -390,31 +391,31 @@
                     <TextBlock Grid.Column="0" Text="RX" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
 
                     <UniformGrid Grid.Column="1" Rows="1">
-                        <Button x:Name="RxAttBtn" Style="{StaticResource FtMiniKeyButton}" Padding="6,4" ToolTip="Cycle FT-710 RF Attenuator: OFF → 6 dB → 12 dB → 18 dB (CAT: RA0)" Click="RxAttBtn_Click">
+                        <Button x:Name="RxAttBtn" Style="{StaticResource FtSegmentedKeyButton}" Margin="0" Padding="6,4" ToolTip="Cycle FT-710 RF Attenuator: OFF → 6 dB → 12 dB → 18 dB (CAT: RA0)" Click="RxAttBtn_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="ATT  " Foreground="#F88000" FontWeight="Bold"/>
                                 <TextBlock x:Name="RxAttValueText" Text="OFF" Foreground="#F8FCF8" FontWeight="Bold"/>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="RxIpoBtn" Style="{StaticResource FtMiniKeyButton}" Padding="6,4" ToolTip="Cycle FT-710 Preamp / IPO: IPO → AMP1 → AMP2 (CAT: PA0)" Click="RxIpoBtn_Click">
+                        <Button x:Name="RxIpoBtn" Style="{StaticResource FtSegmentedKeyButton}" Padding="6,4" ToolTip="Cycle FT-710 Preamp / IPO: IPO → AMP1 → AMP2 (CAT: PA0)" Click="RxIpoBtn_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="IPO  " Foreground="#F88000" FontWeight="Bold"/>
                                 <TextBlock x:Name="RxIpoValueText" Text="IPO" Foreground="#F8FCF8" FontWeight="Bold"/>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="RxNbBtn" Style="{StaticResource FtMiniKeyButton}" Padding="6,4" ToolTip="Toggle FT-710 Noise Blanker ON / OFF (CAT: NB0)" Click="RxNbBtn_Click">
+                        <Button x:Name="RxNbBtn" Style="{StaticResource FtSegmentedKeyButton}" Padding="6,4" ToolTip="Toggle FT-710 Noise Blanker ON / OFF (CAT: NB0)" Click="RxNbBtn_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="NB  " Foreground="#F88000" FontWeight="Bold"/>
                                 <TextBlock x:Name="RxNbValueText" Text="OFF" Foreground="#F8FCF8" FontWeight="Bold"/>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="RxNrBtn" Style="{StaticResource FtMiniKeyButton}" Padding="6,4" ToolTip="Toggle FT-710 Digital Noise Reduction ON / OFF (CAT: NR0)" Click="RxNrBtn_Click">
+                        <Button x:Name="RxNrBtn" Style="{StaticResource FtSegmentedKeyButton}" Padding="6,4" ToolTip="Toggle FT-710 Digital Noise Reduction ON / OFF (CAT: NR0)" Click="RxNrBtn_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="DNR  " Foreground="#F88000" FontWeight="Bold"/>
                                 <TextBlock x:Name="RxNrValueText" Text="OFF" Foreground="#F8FCF8" FontWeight="Bold"/>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="RxAgcBtn" Style="{StaticResource FtMiniKeyButton}" Padding="6,4" ToolTip="Cycle FT-710 AGC: AUTO → FAST → MID → SLOW → OFF (CAT: GT0)" Click="RxAgcBtn_Click">
+                        <Button x:Name="RxAgcBtn" Style="{StaticResource FtSegmentedKeyButton}" Padding="6,4" ToolTip="Cycle FT-710 AGC: AUTO → FAST → MID → SLOW → OFF (CAT: GT0)" Click="RxAgcBtn_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="AGC  " Foreground="#F88000" FontWeight="Bold"/>
                                 <TextBlock x:Name="RxAgcValueText" Text="AUTO" Foreground="#F8FCF8" FontWeight="Bold"/>
@@ -508,13 +509,13 @@
 
                 <!-- Left: View Tabs & Favorite Actions -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="TabScheduleBtn" Content="SCHEDULE" Style="{StaticResource FtMiniKeyButton}" Padding="10,4"
+                    <Button x:Name="TabScheduleBtn" Content="SCHEDULE" Style="{StaticResource FtSegmentedKeyButton}" Margin="0" Padding="10,4"
                             ToolTip="Show active broadcast schedule list" Click="TabScheduleBtn_Click"/>
-                    <Button x:Name="TabFavoritesBtn" Content="★ FAVORITES" Style="{StaticResource FtMiniKeyButton}" Padding="10,4"
+                    <Button x:Name="TabFavoritesBtn" Content="★ FAVORITES" Style="{StaticResource FtSegmentedKeyButton}" Padding="10,4"
                             ToolTip="Show your saved favorite stations" Click="TabFavoritesBtn_Click"/>
-                    <Button x:Name="AddFavoriteBtn" Content="★ SAVE" Style="{StaticResource FtMiniKeyButton}" Padding="9,4" Margin="8,0,2,0"
+                    <Button x:Name="AddFavoriteBtn" Content="★ SAVE" Style="{StaticResource FtSegmentedKeyButton}" Padding="9,4" Margin="8,0,0,0"
                             ToolTip="Save selected station or current VFO frequency to Favorites" Click="AddFavoriteBtn_Click"/>
-                    <Button x:Name="RemoveFavoriteBtn" Content="REMOVE" Style="{StaticResource FtMiniKeyButton}" Padding="9,4" Visibility="Collapsed"
+                    <Button x:Name="RemoveFavoriteBtn" Content="REMOVE" Style="{StaticResource FtSegmentedKeyButton}" Padding="9,4" Visibility="Collapsed"
                             ToolTip="Remove selected favorite from list" Click="RemoveFavoriteBtn_Click"/>
                 </StackPanel>
 
@@ -531,7 +532,7 @@
 
                 <!-- Right: Full Band Toggle & Match Count -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="FullBandBtn" Content="FULL BAND" Style="{StaticResource FtMiniKeyButton}" Padding="10,4" Margin="0,0,10,0"
+                    <Button x:Name="FullBandBtn" Content="FULL BAND" Style="{StaticResource FtSegmentedKeyButton}" Margin="0,0,10,0" Padding="10,4"
                             ToolTip="Show all active stations across the entire current band (instead of only around VFO)" Click="FullBandBtn_Click"/>
                     <TextBlock x:Name="StationCountText" Text="0 stations" Foreground="#6064F8" FontFamily="Consolas" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
                 </StackPanel>

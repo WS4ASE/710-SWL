@@ -89,7 +89,7 @@ namespace FT710Monitor
         private static readonly SolidColorBrush ActiveKeyBg = new((Color)ColorConverter.ConvertFromString("#6064F8"));
         private static readonly SolidColorBrush ActiveKeyBorder = new((Color)ColorConverter.ConvertFromString("#888CFF"));
         private static readonly SolidColorBrush InactiveKeyBg = new((Color)ColorConverter.ConvertFromString("#1B1814"));
-        private static readonly SolidColorBrush InactiveKeyBorder = new((Color)ColorConverter.ConvertFromString("#3E3E3E"));
+        private static readonly SolidColorBrush InactiveKeyBorder = new((Color)ColorConverter.ConvertFromString("#060606"));
         private static readonly SolidColorBrush InactiveKeyFg = new((Color)ColorConverter.ConvertFromString("#E4E4E4"));
         private static readonly SolidColorBrush AmberBankBg = new((Color)ColorConverter.ConvertFromString("#2B1600"));
         private static readonly SolidColorBrush AmberBankBorder = new((Color)ColorConverter.ConvertFromString("#F88000"));
