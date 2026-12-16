@@ -84,16 +84,16 @@ jobs:
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           Write-Host "Resolved release version: $version (tag: $tag)"
 
-      - name: Build self-contained Standalone ZIP and Windows Installer via build.ps1
+      - name: Build self-contained Windows Installer via build.ps1
         shell: pwsh
         run: |
-          .\build.ps1 -BuildInstaller
+          .\build.ps1
 
       # Optional future hook: sign bin\Release\net10.0-windows\win-x64\publish\710SWL.exe
       # and dist\710SWL-v<version>-win-x64-Setup.exe here via Azure Artifact Signing or SignPath Foundation,
-      # then regenerate the .sha256 files before uploading.
+      # then regenerate the .sha256 file before uploading.
 
-      - name: Verify release packages and SHA-256 checksums
+      - name: Verify Windows Installer and SHA-256 checksum
         id: verify
         shell: pwsh
         env:
@@ -117,17 +117,11 @@ jobs:
           }
 
           $setup = Verify-Artifact "710SWL-v$($env:VERSION)-win-x64-Setup.exe"
-          $zip = Verify-Artifact "710SWL-v$($env:VERSION)-win-x64-standalone.zip"
 
           "setup_path=$($setup.Path)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "setup_sha_path=$($setup.ShaPath)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "setup_name=$($setup.Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "setup_sha256=$($setup.Hash)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-
-          "zip_path=$($zip.Path)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "zip_sha_path=$($zip.ShaPath)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "zip_name=$($zip.Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "zip_sha256=$($zip.Hash)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Generate release notes from CHANGELOG.md
         id: notes
@@ -137,8 +131,6 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
           SETUP_NAME: ${{ steps.verify.outputs.setup_name }}
           SETUP_SHA256: ${{ steps.verify.outputs.setup_sha256 }}
-          ZIP_NAME: ${{ steps.verify.outputs.zip_name }}
-          ZIP_SHA256: ${{ steps.verify.outputs.zip_sha256 }}
           REPO: ${{ github.repository }}
         run: |
           $notesFile = Join-Path $env:RUNNER_TEMP "release-notes.md"
@@ -170,11 +162,9 @@ jobs:
           $prevTag = (git tag -l "v*" --sort=-v:refname | Where-Object { $_ -ne $env:TAG } | Select-Object -First 1)
           $footer = @(
             ""
-            "### Downloads (Windows 10/11 x64 — Self-Contained .NET 10 LTS, No Runtime Install Required)"
+            "### Download (Windows 10/11 x64 — Self-Contained .NET 10 LTS, No Runtime Install Required)"
             "- **Windows Installer:** ``$($env:SETUP_NAME)`` — Per-user setup (no admin prompt), Start Menu & optional Desktop shortcut, clean uninstall, preserves settings in ``%LocalAppData%\710SWL``."
             "  - SHA-256: ``$($env:SETUP_SHA256)``"
-            "- **Standalone Portable ZIP:** ``$($env:ZIP_NAME)`` — Unzip and run ``710SWL.exe`` anywhere with no installation required (includes ``README.md``, ``HELP.md``, ``CHANGELOG.md``, and ``LICENSE``)."
-            "  - SHA-256: ``$($env:ZIP_SHA256)``"
           )
           if ($prevTag) {
             $footer += ""
@@ -196,8 +186,6 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
           SETUP_PATH: ${{ steps.verify.outputs.setup_path }}
           SETUP_SHA_PATH: ${{ steps.verify.outputs.setup_sha_path }}
-          ZIP_PATH: ${{ steps.verify.outputs.zip_path }}
-          ZIP_SHA_PATH: ${{ steps.verify.outputs.zip_sha_path }}
           NOTES_FILE: ${{ steps.notes.outputs.file }}
           IS_DRAFT: ${{ inputs.draft }}
           IS_PRERELEASE: ${{ inputs.prerelease }}
@@ -216,8 +204,6 @@ jobs:
             "release", "create", $tag,
             $env:SETUP_PATH,
             $env:SETUP_SHA_PATH,
-            $env:ZIP_PATH,
-            $env:ZIP_SHA_PATH,
             "--title", "710 SWL $tag",
             "--notes-file", $env:NOTES_FILE
           )

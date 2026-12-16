@@ -187,20 +187,9 @@ namespace FT710Monitor
                 .ToList();
 
             (string Name, string Url, long Size) selected = default;
+            AppUpdateMode effectiveMode = mode;
 
-            if (mode == AppUpdateMode.Installed)
-            {
-                selected = assets.FirstOrDefault(a =>
-                    a.Name.EndsWith("-win-x64-Setup.exe", StringComparison.OrdinalIgnoreCase));
-
-                if (string.IsNullOrEmpty(selected.Name))
-                {
-                    selected = assets.FirstOrDefault(a =>
-                        a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-                        a.Name.Contains("Setup", StringComparison.OrdinalIgnoreCase));
-                }
-            }
-            else
+            if (mode == AppUpdateMode.Portable)
             {
                 selected = assets.FirstOrDefault(a =>
                     a.Name.EndsWith("-win-x64-standalone.zip", StringComparison.OrdinalIgnoreCase));
@@ -209,6 +198,20 @@ namespace FT710Monitor
                 {
                     selected = assets.FirstOrDefault(a =>
                         a.Name.EndsWith("-win-x64.zip", StringComparison.OrdinalIgnoreCase));
+                }
+            }
+
+            if (string.IsNullOrEmpty(selected.Name))
+            {
+                effectiveMode = AppUpdateMode.Installed;
+                selected = assets.FirstOrDefault(a =>
+                    a.Name.EndsWith("-win-x64-Setup.exe", StringComparison.OrdinalIgnoreCase));
+
+                if (string.IsNullOrEmpty(selected.Name))
+                {
+                    selected = assets.FirstOrDefault(a =>
+                        a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                        a.Name.Contains("Setup", StringComparison.OrdinalIgnoreCase));
                 }
             }
 
@@ -226,12 +229,12 @@ namespace FT710Monitor
                 ReleaseUrl = htmlUrl,
                 ReleaseNotes = body.Trim(),
                 PublishedAt = publishedAt,
-                AssetName = selected.Name,
-                AssetDownloadUrl = selected.Url,
+                AssetName = selected.Name ?? "",
+                AssetDownloadUrl = selected.Url ?? "",
                 AssetSizeBytes = selected.Size,
                 Sha256AssetName = string.IsNullOrEmpty(shaAsset.Name) ? null : shaAsset.Name,
                 Sha256AssetDownloadUrl = string.IsNullOrEmpty(shaAsset.Url) ? null : shaAsset.Url,
-                InstallMode = mode
+                InstallMode = effectiveMode
             };
         }
 

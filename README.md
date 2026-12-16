@@ -12,9 +12,8 @@ An unofficial Windows desktop HF broadcast schedule and CAT monitor for the Yaes
 **Development Assistance:** Google Gemini
 
 ## Installation (Windows 10/11 x64 — No .NET Runtime Install Required)
-Every release bundles **.NET 10 LTS** and ships in two zero-prerequisite formats on the [Releases](https://github.com/WS4ASE/710-SWL/releases) page:
-- **Windows Installer (`710SWL-vX.Y.Z-win-x64-Setup.exe`):** Per-user install (no admin UAC prompt), Start Menu and optional Desktop shortcut, clean uninstall via Windows Installed Apps, and seamless upgrades that preserve `%LocalAppData%\710SWL`.
-- **Standalone Portable ZIP (`710SWL-vX.Y.Z-win-x64-standalone.zip`):** Unzip anywhere and run `710SWL.exe` directly with no installation required.
+Every release bundles **.NET 10 LTS** into a single zero-prerequisite **Windows Installer (`710SWL-vX.Y.Z-win-x64-Setup.exe`)** on the [Releases](https://github.com/WS4ASE/710-SWL/releases) page:
+- Per-user install (no admin UAC prompt), Start Menu and optional Desktop shortcut, clean uninstall via Windows *Installed Apps*, and seamless upgrades that preserve `%LocalAppData%\710SWL`.
 
 ## Features
 - Authentic Yaesu FT-710 display theme with embedded slanted frequency font, live VFO-A/VFO-B readouts, `A/B` swap, and calibrated S-meter (`SM0;`)
@@ -25,7 +24,7 @@ Every release bundles **.NET 10 LTS** and ships in two zero-prerequisite formats
 - Slide-out `SETTINGS ☰` drawer with quick `SPAN` and `UTC: LIVE / ALL HOURS` toggles on the bottom status bar
 - Great-circle distance (miles) and short-path beam heading from your Maidenhead grid square
 - Double-click any schedule station or favorite to tune the active VFO
-- Built-in **App Self-Updater** via GitHub Releases with SHA-256 verification (supports both Windows Installer and Standalone Portable ZIP updates)
+- Built-in **App Self-Updater** via GitHub Releases with SHA-256 verification and silent installer upgrades
 
 ## Trademark & Disclaimer
 **710 SWL** is an independent, unofficial hobbyist application. **YAESU** and **FT-710** are trademarks or registered trademarks of **Yaesu Musen Co., Ltd.** This project is not affiliated with, endorsed by, or sponsored by Yaesu Musen Co., Ltd.

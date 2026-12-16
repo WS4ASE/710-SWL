@@ -45,14 +45,14 @@ If you prefer to build the page using Google Sites' native Header, Text, Image, 
 > **710 SWL** is a free, open-source Windows desktop application crafted for the **Yaesu FT-710** transceiver. It mirrors the FT-710 display aesthetic with live VFO-A/VFO-B frequency and mode readouts, a calibrated S1–S9 +60 dB S-meter, bi-directional receiver controls (`ATT`, `IPO/AMP`, `NB`, `DNR`, `AGC`), and real-time shortwave broadcast schedule filtering using **EiBi** and **ILGRadio** databases.
 
 **Key Feature Bullets:**
-- **Zero Prerequisites (`.NET 10 LTS` Bundled):** Available as a per-user Windows Installer (no admin prompt) or a single-file Standalone Portable ZIP — no separate .NET runtime download required.
+- **Zero Prerequisites (`.NET 10 LTS` Bundled):** Ships as a self-contained per-user Windows Installer (`Setup.exe`, no admin prompt) — no separate .NET runtime download required.
 - **Built-In Self-Updater:** Automatically checks GitHub Releases, verifies every download against its published SHA-256 checksum, and updates and relaunches while keeping all settings and favorites safe in `%LocalAppData%\710SWL`.
 - **Live Yaesu FT-710 CAT Control:** Real-time VFO-A/VFO-B telemetry, `A/B SWAP`, mouse-wheel per-digit tuning (`10 MHz` to `1 Hz`), direct keyboard frequency entry (`F`), `SWL`/`HAM` band banks, and 14 FT-710 operating modes.
 - **EiBi & ILGRadio Support:** Includes an auto-updating EiBi schedule out of the box, plus one-click switching to ILGRadio (`.csv`, `.txt`, `.dbf`, or `.zip`) with built-in authenticated auto-download for subscribers (Windows DPAPI-encrypted password storage).
 - **Great-Circle Path, Search & Favorites:** Computes distance (miles) and short-path compass bearing from your 4-, 6-, or 8-character Maidenhead grid square, plus live station `SEARCH`, `FULL BAND` browsing, and persistent `★ FAVORITES`.
 
 **Quick-Start Steps:**
-1. Download and run **710SWL-Setup.exe** (or unzip the Standalone Portable ZIP).
+1. Download and run **710SWL-Setup.exe** (per-user install, no admin prompt).
 2. Open **SETTINGS ☰**, select your FT-710 **Enhanced COM Port** at `38400` bps, enter your Maidenhead grid square, and click **CONNECT CAT**.
 3. Spin the FT-710 dial to identify live broadcasts in UTC, or double-click any schedule station or favorite to tune immediately.
 

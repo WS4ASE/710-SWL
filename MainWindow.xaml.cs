@@ -192,7 +192,7 @@ namespace FT710Monitor
             ApplyActiveViewTab(showFavorites: false);
             RefreshVfoDisplay();
             if (AppVersionModeText != null)
-                AppVersionModeText.Text = $"{GetAppVersionString()} ({(_appInstallMode == AppUpdateMode.Installed ? "Installed" : "Standalone")})";
+                AppVersionModeText.Text = GetAppVersionString();
             _isInitializing = false;
 
             LoadDefaultSchedule();
