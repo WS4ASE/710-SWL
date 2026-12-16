@@ -1830,7 +1830,18 @@ namespace FT710Monitor
             return new List<ScheduleEntry>();
         }
 
+        private static List<ScheduleEntry> FilterReceivableEntries(List<ScheduleEntry> entries)
+        {
+            const double minFreqKhz = MinFreqHz / 1000.0; // 30.0 kHz (FT-710 minimum RX)
+            return entries.Where(e => e.FrequencyKhz >= minFreqKhz).ToList();
+        }
+
         private static List<ScheduleEntry> ParseScheduleStream(Stream stream, string sourceName)
+        {
+            return FilterReceivableEntries(ParseScheduleStreamCore(stream, sourceName));
+        }
+
+        private static List<ScheduleEntry> ParseScheduleStreamCore(Stream stream, string sourceName)
         {
             using var reader = new StreamReader(stream, Encoding.Latin1, detectEncodingFromByteOrderMarks: true);
             var lines = new List<string>();
@@ -4905,7 +4916,7 @@ namespace FT710Monitor
                 });
             }
 
-            return list;
+            return FilterReceivableEntries(list);
         }
 
         private static string GetFirstMatch(Dictionary<string, string> row, params string[] keys)
