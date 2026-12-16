@@ -109,7 +109,16 @@
                     <DataGridTextColumn Header="STATION / BROADCASTER" Binding="{Binding StationName}" Width="230"/>
                     <DataGridTextColumn Header="LANG" Binding="{Binding LanguageDisplay}" Width="58"/>
                     <DataGridTextColumn Header="TARGET" Binding="{Binding TargetDisplay}" Width="140"/>
-                    <DataGridTextColumn Header="TX SITE" Binding="{Binding TransmitterSite}" Width="115"/>
+                    <DataGridTemplateColumn Header="LOCATION" Width="125">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding TransmitterSite}" ToolTip="{Binding LocationTooltip}"
+                                           Foreground="#88A4FF" TextDecorations="Underline" Cursor="Hand"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           MouseLeftButtonUp="LocationCell_MouseLeftButtonUp"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                     <DataGridTextColumn Header="DIST (mi)" Binding="{Binding DistanceDisplay}" Width="78"/>
                     <DataGridTextColumn Header="NOTES / REMARKS" Binding="{Binding Remarks}" Width="*"/>
                 </DataGrid.Columns>

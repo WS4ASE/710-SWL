@@ -162,6 +162,116 @@ namespace FT710Monitor
                 _ => code
             };
         }
+
+        public string? GoogleMapsUrl
+        {
+            get
+            {
+                if (TargetLat.HasValue && TargetLon.HasValue)
+                {
+                    return string.Format(
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        "https://www.google.com/maps/search/?api=1&query={0:F5},{1:F5}",
+                        TargetLat.Value,
+                        TargetLon.Value);
+                }
+
+                string query = ResolveLocationQuery(TransmitterSite);
+                if (string.IsNullOrWhiteSpace(query))
+                    return null;
+
+                return $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(query)}";
+            }
+        }
+
+        public string LocationTooltip => (TargetLat.HasValue && TargetLon.HasValue)
+            ? $"Open transmitter coordinates ({TargetLat.Value:F4}, {TargetLon.Value:F4}) in Google Maps"
+            : (string.IsNullOrWhiteSpace(TransmitterSite) ? "" : $"Search \"{ResolveLocationQuery(TransmitterSite)}\" in Google Maps");
+
+        private static string ResolveLocationQuery(string? raw)
+        {
+            string s = (raw ?? "").Trim();
+            if (string.IsNullOrEmpty(s)) return "";
+
+            // Strip leading '/' from EiBi relay notation like "/RUS-s" -> "RUS"
+            string trimmed = s.TrimStart('/');
+            string prefix = trimmed.Split(new[] { '-', ' ', ',' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? trimmed;
+
+            string? country = prefix.ToUpperInvariant() switch
+            {
+                "G" or "UK" or "GBR" => "United Kingdom",
+                "USA" or "US" => "United States",
+                "CAN" => "Canada",
+                "D" or "DEU" => "Germany",
+                "F" or "FRA" => "France",
+                "I" or "ITA" => "Italy",
+                "E" or "ESP" => "Spain",
+                "POR" or "PRT" => "Portugal",
+                "HOL" or "NLD" => "Netherlands",
+                "BEL" => "Belgium",
+                "SUI" or "CHE" => "Switzerland",
+                "AUT" => "Austria",
+                "NOR" => "Norway",
+                "SWE" => "Sweden",
+                "FIN" => "Finland",
+                "DNK" => "Denmark",
+                "POL" => "Poland",
+                "CZE" => "Czechia",
+                "ROU" => "Romania",
+                "BUL" or "BGR" => "Bulgaria",
+                "GRC" => "Greece",
+                "TUR" => "Turkey",
+                "RUS" => "Russia",
+                "UKR" => "Ukraine",
+                "CHN" => "China",
+                "TWN" => "Taiwan",
+                "J" or "JPN" => "Japan",
+                "KOR" => "South Korea",
+                "KRE" => "North Korea",
+                "IND" => "India",
+                "PAK" => "Pakistan",
+                "BGD" => "Bangladesh",
+                "THA" => "Thailand",
+                "VTN" => "Vietnam",
+                "INS" or "IDN" => "Indonesia",
+                "PHL" => "Philippines",
+                "AUS" => "Australia",
+                "NZL" => "New Zealand",
+                "BRA" => "Brazil",
+                "ARG" => "Argentina",
+                "MEX" => "Mexico",
+                "CUB" => "Cuba",
+                "COL" => "Colombia",
+                "PER" => "Peru",
+                "CHL" => "Chile",
+                "EGY" => "Egypt",
+                "AFS" or "ZAF" => "South Africa",
+                "NIG" or "NGA" => "Nigeria",
+                "ETH" => "Ethiopia",
+                "KEN" => "Kenya",
+                "MAR" => "Morocco",
+                "ALG" or "DZA" => "Algeria",
+                "ARS" or "SAU" => "Saudi Arabia",
+                "IRN" => "Iran",
+                "ISR" => "Israel",
+                "UAE" or "ARE" => "United Arab Emirates",
+                "OMA" or "OMN" => "Oman",
+                "KWT" => "Kuwait",
+                "QAT" => "Qatar",
+                "VAT" => "Vatican City",
+                "MCO" => "Monaco",
+                "ASC" => "Ascension Island",
+                "GUM" => "Guam",
+                "MRA" => "Saipan Northern Mariana Islands",
+                "PLW" => "Palau",
+                "MDG" => "Madagascar",
+                "STP" => "Sao Tome and Principe",
+                "BOT" or "BWA" => "Botswana",
+                _ => null
+            };
+
+            return country ?? s;
+        }
     }
 
     public partial class MainWindow : Window
@@ -2939,6 +3049,26 @@ namespace FT710Monitor
             if (StationsGrid.SelectedItem is not ScheduleEntry entry) return;
             long freqHz = (long)Math.Round(entry.FrequencyKhz * 1000.0);
             TuneActiveVfo(freqHz, "AM", entry.StationName);
+        }
+
+        private void LocationCell_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is not FrameworkElement fe || fe.DataContext is not ScheduleEntry entry)
+                return;
+
+            string? url = entry.GoogleMapsUrl;
+            if (string.IsNullOrWhiteSpace(url))
+                return;
+
+            try
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                e.Handled = true;
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Could not open Google Maps: {ex.Message}";
+            }
         }
 
         private void DxTimerBtn_Click(object sender, RoutedEventArgs e)

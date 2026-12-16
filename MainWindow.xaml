@@ -634,7 +634,16 @@
                         <DataGridTextColumn Header="PWR" Binding="{Binding PowerKw}" Width="54"/>
                         <DataGridTextColumn Header="DIST (mi)" Binding="{Binding DistanceDisplay}" Width="76"/>
                         <DataGridTextColumn Header="TARGET" Binding="{Binding TargetDisplay}" Width="140"/>
-                        <DataGridTextColumn Header="SITE / COUNTRY" Binding="{Binding TransmitterSite}" Width="*"/>
+                        <DataGridTemplateColumn Header="LOCATION" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding TransmitterSite}" ToolTip="{Binding LocationTooltip}"
+                                               Foreground="#88A4FF" TextDecorations="Underline" Cursor="Hand"
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               MouseLeftButtonUp="LocationCell_MouseLeftButtonUp"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                     </DataGrid.Columns>
                 </DataGrid>
 

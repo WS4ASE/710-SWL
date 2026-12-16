@@ -144,6 +144,25 @@ namespace FT710Monitor
         }
 
         private void BrowserGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e) => TuneSelected();
+
+        private void LocationCell_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is not FrameworkElement fe || fe.DataContext is not ScheduleEntry entry)
+                return;
+
+            string? url = entry.GoogleMapsUrl;
+            if (string.IsNullOrWhiteSpace(url))
+                return;
+
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+                e.Handled = true;
+            }
+            catch
+            {
+            }
+        }
         private void TuneNowBtn_Click(object sender, RoutedEventArgs e) => TuneSelected();
 
         private void TuneSelected()
