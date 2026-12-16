@@ -195,6 +195,8 @@ jobs:
           License:        MIT
           URL:            https://github.com/WS4ASE/710-SWL
           AutoReqProv:    no
+          %global debug_package %{nil}
+          %global __os_install_post %{nil}
           %define _build_id_links none
 
           %description
