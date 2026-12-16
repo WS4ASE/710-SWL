@@ -113,6 +113,37 @@
             </Setter>
         </Style>
 
+        <Style x:Key="FtSegmentedKeyButton" TargetType="Button" BasedOn="{StaticResource FtMiniKeyButton}">
+            <Setter Property="Margin" Value="-1,0,0,0"/>
+            <Setter Property="Padding" Value="4,5"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="0"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="BorderBrush" Value="#6064F8"/>
+                                <Setter Property="Foreground" Value="#F8FCF8"/>
+                                <Setter Property="Panel.ZIndex" Value="1"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Background" Value="{StaticResource Ft710BlueBadgeBrush}"/>
+                                <Setter Property="Foreground" Value="#F8FCF8"/>
+                                <Setter Property="Panel.ZIndex" Value="2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="FreqDigitBorder" TargetType="Border">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
@@ -403,43 +434,43 @@
                     <TextBlock Grid.Column="0" Text="BAND" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,8,0">
-                        <Button x:Name="BandBankSwlBtn" Content="SWL" Style="{StaticResource FtMiniKeyButton}" Width="42"
+                        <Button x:Name="BandBankSwlBtn" Content="SWL" Style="{StaticResource FtSegmentedKeyButton}" Margin="0" Width="42"
                                 ToolTip="Show Shortwave Broadcast (SWL) band buttons" Click="BandBankSwlBtn_Click"/>
-                        <Button x:Name="BandBankHamBtn" Content="HAM" Style="{StaticResource FtMiniKeyButton}" Width="42"
+                        <Button x:Name="BandBankHamBtn" Content="HAM" Style="{StaticResource FtSegmentedKeyButton}" Width="42"
                                 ToolTip="Show FT-710 Amateur (HAM) band buttons" Click="BandBankHamBtn_Click"/>
                     </StackPanel>
 
                     <StackPanel x:Name="SwlBandsPanel" Grid.Column="2" Orientation="Horizontal">
-                        <Button Content="MW" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|1000000|530000|1700000|MW" ToolTip="Medium Wave (530–1700 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="120m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|2300000|2300000|2495000|120m" ToolTip="120m Broadcast Band (2300–2495 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="90m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|3200000|3200000|3400000|90m" ToolTip="90m Broadcast Band (3200–3400 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="75m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|3900000|3900000|4000000|75m" ToolTip="75m Broadcast Band (3900–4000 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="60m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|4750000|4750000|5060000|60m" ToolTip="60m Tropical Band (4750–5060 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="49m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|5900000|5900000|6200000|49m" ToolTip="49m Broadcast Band (5900–6200 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="41m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|7200000|7200000|7450000|41m" ToolTip="41m Broadcast Band (7200–7450 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="31m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|9400000|9400000|9900000|31m" ToolTip="31m Broadcast Band (9400–9900 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="25m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|11600000|11600000|12100000|25m" ToolTip="25m Broadcast Band (11600–12100 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="22m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|13570000|13570000|13870000|22m" ToolTip="22m Broadcast Band (13570–13870 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="19m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|15100000|15100000|15800000|19m" ToolTip="19m Broadcast Band (15100–15800 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="16m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|17480000|17480000|17900000|16m" ToolTip="16m Broadcast Band (17480–17900 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="15m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|18900000|18900000|19020000|15m" ToolTip="15m Broadcast Band (18900–19020 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="13m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|21450000|21450000|21850000|13m" ToolTip="13m Broadcast Band (21450–21850 kHz, AM)" Click="BandBtn_Click"/>
-                        <Button Content="11m" Width="56" Style="{StaticResource FtMiniKeyButton}" Tag="SWL|25670000|25670000|26100000|11m" ToolTip="11m Broadcast Band (25670–26100 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="MW" Width="56" Style="{StaticResource FtSegmentedKeyButton}" Margin="0" Tag="SWL|1000000|530000|1700000|MW" ToolTip="Medium Wave (530–1700 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="120m" Width="56" Style="{StaticResource FtSegmentedKeyButton}" Tag="SWL|2300000|2300000|2495000|120m" ToolTip="120m Broadcast Band (2300–2495 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="90m" Width="56" Style="{StaticResource FtSegmentedKeyButton}" Tag="SWL|3200000|3200000|3400000|90m" ToolTip="90m Broadcast Band (3200–3400 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="75m" Width="56" Style="{StaticResource FtSegmentedKeyButton}" Tag="SWL|3900000|3900000|4000000|75m" ToolTip="75m Broadcast Band (3900–4000 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="60m" Width="56" Style="{StaticResource FtSegmentedKeyButton}" Tag="SWL|4750000|4750000|5060000|60m" ToolTip="60m Tropical Band (4750–5060 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="49m" Width="56" Style="{StaticResource FtSegmentedKeyButton}" Tag="SWL|5900000|5900000|6200000|49m" ToolTip="49m Broadcast Band (5900–6200 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="41m" Width="56" Style="{StaticResource FtSegmentedKeyButton}" Tag="SWL|7200000|7200000|7450000|41m" ToolTip="41m Broadcast Band (7200–7450 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="31m" Width="56" Style="{StaticResource FtSegmentedKeyButton}" Tag="SWL|9400000|9400000|9900000|31m" ToolTip="31m Broadcast Band (9400–9900 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="25m" Width="56" Style="{StaticResource FtSegmentedKeyButton}" Tag="SWL|11600000|11600000|12100000|25m" ToolTip="25m Broadcast Band (11600–12100 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="22m" Width="56" Style="{StaticResource FtSegmentedKeyButton}" Tag="SWL|13570000|13570000|13870000|22m" ToolTip="22m Broadcast Band (13570–13870 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="19m" Width="56" Style="{StaticResource FtSegmentedKeyButton}" Tag="SWL|15100000|15100000|15800000|19m" ToolTip="19m Broadcast Band (15100–15800 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="16m" Width="56" Style="{StaticResource FtSegmentedKeyButton}" Tag="SWL|17480000|17480000|17900000|16m" ToolTip="16m Broadcast Band (17480–17900 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="15m" Width="56" Style="{StaticResource FtSegmentedKeyButton}" Tag="SWL|18900000|18900000|19020000|15m" ToolTip="15m Broadcast Band (18900–19020 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="13m" Width="56" Style="{StaticResource FtSegmentedKeyButton}" Tag="SWL|21450000|21450000|21850000|13m" ToolTip="13m Broadcast Band (21450–21850 kHz, AM)" Click="BandBtn_Click"/>
+                        <Button Content="11m" Width="56" Style="{StaticResource FtSegmentedKeyButton}" Tag="SWL|25670000|25670000|26100000|11m" ToolTip="11m Broadcast Band (25670–26100 kHz, AM)" Click="BandBtn_Click"/>
                     </StackPanel>
 
                     <StackPanel x:Name="HamBandsPanel" Grid.Column="2" Orientation="Horizontal" Visibility="Collapsed">
-                        <Button Content="160m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|00|1840000|1800000|2000000|160m|LSB" ToolTip="160m Amateur Band (FT-710 CAT: BS00;)" Click="BandBtn_Click"/>
-                        <Button Content="80m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|01|3573000|3500000|4000000|80m|LSB" ToolTip="80m Amateur Band (FT-710 CAT: BS01;)" Click="BandBtn_Click"/>
-                        <Button Content="60m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|02|5357000|5300000|5450000|60m|USB" ToolTip="60m Amateur Band (FT-710 CAT: BS02;)" Click="BandBtn_Click"/>
-                        <Button Content="40m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|03|7074000|7000000|7300000|40m|LSB" ToolTip="40m Amateur Band (FT-710 CAT: BS03;)" Click="BandBtn_Click"/>
-                        <Button Content="30m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|04|10136000|10100000|10150000|30m|USB" ToolTip="30m Amateur Band (FT-710 CAT: BS04;)" Click="BandBtn_Click"/>
-                        <Button Content="20m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|05|14074000|14000000|14350000|20m|USB" ToolTip="20m Amateur Band (FT-710 CAT: BS05;)" Click="BandBtn_Click"/>
-                        <Button Content="17m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|06|18100000|18068000|18168000|17m|USB" ToolTip="17m Amateur Band (FT-710 CAT: BS06;)" Click="BandBtn_Click"/>
-                        <Button Content="15m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|07|21074000|21000000|21450000|15m|USB" ToolTip="15m Amateur Band (FT-710 CAT: BS07;)" Click="BandBtn_Click"/>
-                        <Button Content="12m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|08|24915000|24890000|24990000|12m|USB" ToolTip="12m Amateur Band (FT-710 CAT: BS08;)" Click="BandBtn_Click"/>
-                        <Button Content="10m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|09|28074000|28000000|29700000|10m|USB" ToolTip="10m Amateur Band (FT-710 CAT: BS09;)" Click="BandBtn_Click"/>
-                        <Button Content="6m" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|10|50313000|50000000|54000000|6m|USB" ToolTip="6m Amateur Band (FT-710 CAT: BS10;)" Click="BandBtn_Click"/>
-                        <Button Content="GEN" Width="58" Style="{StaticResource FtMiniKeyButton}" Tag="HAM|11|10000000|0|0|GEN|AM" ToolTip="General Coverage Band (FT-710 CAT: BS11;)" Click="BandBtn_Click"/>
+                        <Button Content="160m" Width="58" Style="{StaticResource FtSegmentedKeyButton}" Margin="0" Tag="HAM|00|1840000|1800000|2000000|160m|LSB" ToolTip="160m Amateur Band (FT-710 CAT: BS00;)" Click="BandBtn_Click"/>
+                        <Button Content="80m" Width="58" Style="{StaticResource FtSegmentedKeyButton}" Tag="HAM|01|3573000|3500000|4000000|80m|LSB" ToolTip="80m Amateur Band (FT-710 CAT: BS01;)" Click="BandBtn_Click"/>
+                        <Button Content="60m" Width="58" Style="{StaticResource FtSegmentedKeyButton}" Tag="HAM|02|5357000|5300000|5450000|60m|USB" ToolTip="60m Amateur Band (FT-710 CAT: BS02;)" Click="BandBtn_Click"/>
+                        <Button Content="40m" Width="58" Style="{StaticResource FtSegmentedKeyButton}" Tag="HAM|03|7074000|7000000|7300000|40m|LSB" ToolTip="40m Amateur Band (FT-710 CAT: BS03;)" Click="BandBtn_Click"/>
+                        <Button Content="30m" Width="58" Style="{StaticResource FtSegmentedKeyButton}" Tag="HAM|04|10136000|10100000|10150000|30m|USB" ToolTip="30m Amateur Band (FT-710 CAT: BS04;)" Click="BandBtn_Click"/>
+                        <Button Content="20m" Width="58" Style="{StaticResource FtSegmentedKeyButton}" Tag="HAM|05|14074000|14000000|14350000|20m|USB" ToolTip="20m Amateur Band (FT-710 CAT: BS05;)" Click="BandBtn_Click"/>
+                        <Button Content="17m" Width="58" Style="{StaticResource FtSegmentedKeyButton}" Tag="HAM|06|18100000|18068000|18168000|17m|USB" ToolTip="17m Amateur Band (FT-710 CAT: BS06;)" Click="BandBtn_Click"/>
+                        <Button Content="15m" Width="58" Style="{StaticResource FtSegmentedKeyButton}" Tag="HAM|07|21074000|21000000|21450000|15m|USB" ToolTip="15m Amateur Band (FT-710 CAT: BS07;)" Click="BandBtn_Click"/>
+                        <Button Content="12m" Width="58" Style="{StaticResource FtSegmentedKeyButton}" Tag="HAM|08|24915000|24890000|24990000|12m|USB" ToolTip="12m Amateur Band (FT-710 CAT: BS08;)" Click="BandBtn_Click"/>
+                        <Button Content="10m" Width="58" Style="{StaticResource FtSegmentedKeyButton}" Tag="HAM|09|28074000|28000000|29700000|10m|USB" ToolTip="10m Amateur Band (FT-710 CAT: BS09;)" Click="BandBtn_Click"/>
+                        <Button Content="6m" Width="58" Style="{StaticResource FtSegmentedKeyButton}" Tag="HAM|10|50313000|50000000|54000000|6m|USB" ToolTip="6m Amateur Band (FT-710 CAT: BS10;)" Click="BandBtn_Click"/>
+                        <Button Content="GEN" Width="58" Style="{StaticResource FtSegmentedKeyButton}" Tag="HAM|11|10000000|0|0|GEN|AM" ToolTip="General Coverage Band (FT-710 CAT: BS11;)" Click="BandBtn_Click"/>
                     </StackPanel>
                 </Grid>
 
@@ -453,14 +484,14 @@
                     <TextBlock Grid.Column="0" Text="MODE" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
 
                     <StackPanel x:Name="ModeButtonsPanel" Grid.Column="1" Orientation="Horizontal">
-                        <Button Content="AM" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="5|AM" ToolTip="Set active VFO to AM" Click="ModeBtn_Click"/>
-                        <Button Content="AM-N" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="D|AM-N" ToolTip="Set active VFO to AM Narrow" Click="ModeBtn_Click"/>
-                        <Button Content="LSB" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="1|LSB" ToolTip="Set active VFO to Lower Sideband" Click="ModeBtn_Click"/>
-                        <Button Content="USB" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="2|USB" ToolTip="Set active VFO to Upper Sideband" Click="ModeBtn_Click"/>
-                        <Button Content="CW-U" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="3|CW-U" ToolTip="Set active VFO to CW-USB" Click="ModeBtn_Click"/>
-                        <Button Content="CW-L" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="7|CW-L" ToolTip="Set active VFO to CW-LSB" Click="ModeBtn_Click"/>
-                        <Button Content="FM" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="4|FM" ToolTip="Set active VFO to FM" Click="ModeBtn_Click"/>
-                        <Button Content="FM-N" Width="64" Style="{StaticResource FtMiniKeyButton}" Tag="B|FM-N" ToolTip="Set active VFO to FM Narrow" Click="ModeBtn_Click"/>
+                        <Button Content="AM" Width="64" Style="{StaticResource FtSegmentedKeyButton}" Margin="0" Tag="5|AM" ToolTip="Set active VFO to AM" Click="ModeBtn_Click"/>
+                        <Button Content="AM-N" Width="64" Style="{StaticResource FtSegmentedKeyButton}" Tag="D|AM-N" ToolTip="Set active VFO to AM Narrow" Click="ModeBtn_Click"/>
+                        <Button Content="LSB" Width="64" Style="{StaticResource FtSegmentedKeyButton}" Tag="1|LSB" ToolTip="Set active VFO to Lower Sideband" Click="ModeBtn_Click"/>
+                        <Button Content="USB" Width="64" Style="{StaticResource FtSegmentedKeyButton}" Tag="2|USB" ToolTip="Set active VFO to Upper Sideband" Click="ModeBtn_Click"/>
+                        <Button Content="CW-U" Width="64" Style="{StaticResource FtSegmentedKeyButton}" Tag="3|CW-U" ToolTip="Set active VFO to CW-USB" Click="ModeBtn_Click"/>
+                        <Button Content="CW-L" Width="64" Style="{StaticResource FtSegmentedKeyButton}" Tag="7|CW-L" ToolTip="Set active VFO to CW-LSB" Click="ModeBtn_Click"/>
+                        <Button Content="FM" Width="64" Style="{StaticResource FtSegmentedKeyButton}" Tag="4|FM" ToolTip="Set active VFO to FM" Click="ModeBtn_Click"/>
+                        <Button Content="FM-N" Width="64" Style="{StaticResource FtSegmentedKeyButton}" Tag="B|FM-N" ToolTip="Set active VFO to FM Narrow" Click="ModeBtn_Click"/>
                     </StackPanel>
                 </Grid>
             </Grid>

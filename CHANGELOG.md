@@ -2,6 +2,11 @@
 
 All notable changes to **710 SWL** will be documented in this file.
 
+## [1.3.6] - 2026-12-16
+
+### Changed
+- **Squared Flush Band & Mode Tiles:** Styled the `SWL`/`HAM`, Band, and Mode selection buttons with squared corners (`CornerRadius="0"`) and thin 1px dividers matching the FT-710 screen's segmented tile bars.
+
 ## [1.3.5] - 2026-12-16
 
 ### Changed
