@@ -397,12 +397,13 @@
                 </DockPanel>
 
                 <!-- Interactive Spectrum Canvas -->
-                <Border Grid.Row="1" Background="#020308" BorderBrush="#242636" BorderThickness="1">
-                    <Canvas x:Name="SpectrumCanvas" Height="92" ClipToBounds="True" Background="Transparent" Cursor="Cross"
-                            SizeChanged="SpectrumCanvas_SizeChanged"
-                            MouseLeftButtonDown="SpectrumCanvas_MouseLeftButtonDown"
-                            MouseMove="SpectrumCanvas_MouseMove"
-                            MouseLeave="SpectrumCanvas_MouseLeave"/>
+                <Border Grid.Row="1" Background="#020308" BorderBrush="#242636" BorderThickness="1" Cursor="Cross"
+                        PreviewMouseLeftButtonDown="SpectrumCanvas_MouseLeftButtonDown"
+                        PreviewMouseWheel="SpectrumCanvas_PreviewMouseWheel"
+                        MouseMove="SpectrumCanvas_MouseMove"
+                        MouseLeave="SpectrumCanvas_MouseLeave">
+                    <Canvas x:Name="SpectrumCanvas" Height="92" ClipToBounds="True" IsHitTestVisible="False"
+                            SizeChanged="SpectrumCanvas_SizeChanged"/>
                 </Border>
             </Grid>
         </Border>
