@@ -590,10 +590,12 @@
                             ToolTip="Clear search filter" Click="ClearSearchBtn_Click"/>
                 </StackPanel>
 
-                <!-- Right: Full Band Toggle & Match Count -->
+                <!-- Right: Full Band Toggle, DX Timer & Match Count -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="FullBandBtn" Content="FULL BAND" Style="{StaticResource FtSegmentedKeyButton}" Margin="0,0,10,0" Padding="10,4"
+                    <Button x:Name="FullBandBtn" Content="FULL BAND" Style="{StaticResource FtSegmentedKeyButton}" Margin="0,0,6,0" Padding="10,4"
                             ToolTip="Show all active stations across the entire current band (instead of only around VFO)" Click="FullBandBtn_Click"/>
+                    <Button x:Name="DxTimerBtn" Content="DX TIMER" Style="{StaticResource FtSegmentedKeyButton}" Margin="0,0,10,0" Padding="10,4"
+                            ToolTip="Open searchable &amp; sortable Schedule Browser and DX Catch Timer" Click="DxTimerBtn_Click"/>
                     <TextBlock x:Name="StationCountText" Text="0 stations" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
                 </StackPanel>
             </Grid>

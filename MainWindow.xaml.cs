@@ -104,6 +104,8 @@ namespace FT710Monitor
         private readonly DispatcherTimer _pollTimer;
         private readonly DispatcherTimer _clockTimer;
         private List<ScheduleEntry> _allEntries = new();
+        private readonly System.Collections.ObjectModel.ObservableCollection<DxCatchTimer> _dxTimers = new();
+        private DxCatchWindow? _dxCatchWindow;
         private List<FavoriteStation> _favorites = new();
 
         private long _freqAHz = 14_074_000;
@@ -174,6 +176,7 @@ namespace FT710Monitor
             {
                 DateTime utcNow = DateTime.UtcNow;
                 UtcClockText.Text = $"{utcNow:ddd HH:mm:ss}Z".ToUpperInvariant();
+                ProcessDxTimers(utcNow);
                 if (!_showingFavorites)
                     UpdateFilteredList();
             };
@@ -2853,6 +2856,63 @@ namespace FT710Monitor
             if (StationsGrid.SelectedItem is not ScheduleEntry entry) return;
             long freqHz = (long)Math.Round(entry.FrequencyKhz * 1000.0);
             TuneActiveVfo(freqHz, "AM", entry.StationName);
+        }
+
+        private void DxTimerBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (_dxCatchWindow != null && _dxCatchWindow.IsLoaded)
+            {
+                _dxCatchWindow.RefreshSchedule(new List<ScheduleEntry>(_allEntries));
+                if (_dxCatchWindow.WindowState == WindowState.Minimized)
+                    _dxCatchWindow.WindowState = WindowState.Normal;
+                _dxCatchWindow.Activate();
+                return;
+            }
+
+            _dxCatchWindow = new DxCatchWindow(
+                new List<ScheduleEntry>(_allEntries),
+                _dxTimers,
+                (freqHz, mode, label) => TuneActiveVfo(freqHz, mode, label),
+                UpdateDxTimerButtonBadge)
+            {
+                Owner = this
+            };
+            _dxCatchWindow.Closed += (_, _) => _dxCatchWindow = null;
+            _dxCatchWindow.Show();
+        }
+
+        private void ProcessDxTimers(DateTime utcNow)
+        {
+            if (_dxTimers.Count == 0) return;
+            int nowMin = utcNow.Hour * 60 + utcNow.Minute;
+            bool changed = false;
+
+            foreach (var timer in _dxTimers.ToList())
+            {
+                if (!timer.IsArmed || timer.TargetMinuteUtc != nowMin)
+                    continue;
+                if (timer.LastFiredUtcDate.HasValue && timer.LastFiredUtcDate.Value.Date == utcNow.Date)
+                    continue;
+
+                timer.LastFiredUtcDate = utcNow.Date;
+                timer.IsArmed = false;
+                timer.StatusText = $"TUNED @ {utcNow:HH:mm}Z";
+                long freqHz = (long)Math.Round(timer.FrequencyKhz * 1000.0);
+                TuneActiveVfo(freqHz, timer.Mode, $"DX Timer: {timer.Label}");
+                changed = true;
+            }
+
+            if (changed)
+                UpdateDxTimerButtonBadge();
+        }
+
+        private void UpdateDxTimerButtonBadge()
+        {
+            if (DxTimerBtn == null) return;
+            int armedCount = _dxTimers.Count(t => t.IsArmed);
+            DxTimerBtn.Content = armedCount > 0 ? $"DX TIMER ({armedCount})" : "DX TIMER";
+            DxTimerBtn.BorderBrush = armedCount > 0 ? AmberBankBorder : InactiveKeyBorder;
+            DxTimerBtn.Foreground = armedCount > 0 ? AmberBankBorder : InactiveKeyFg;
         }
 
         private void PollRadio_Tick(object? sender, EventArgs e)
