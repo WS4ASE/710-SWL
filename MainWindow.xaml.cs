@@ -3683,12 +3683,16 @@ namespace FT710Monitor
             double toleranceKhz = double.Parse(selectedSpan.Tag?.ToString() ?? "0", CultureInfo.InvariantCulture);
             bool ignoreTimeAndDays = IgnoreTimeCheck.IsChecked == true;
             string query = SearchBox?.Text?.Trim() ?? "";
+            string langTag = (LangFilterCombo?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
 
             DateTime now = DateTime.UtcNow;
             int nowMinutes = now.Hour * 60 + now.Minute;
 
             bool IsActiveNow(ScheduleEntry entry)
             {
+                if (!MatchesLanguageFilter(entry, langTag))
+                    return false;
+
                 if (ignoreTimeAndDays)
                     return true;
 
@@ -3710,6 +3714,7 @@ namespace FT710Monitor
                     IsActiveNow(entry) &&
                     (entry.StationName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                      entry.Language.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                     entry.LanguageDisplay.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                      entry.TargetArea.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                      entry.TargetDisplay.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                      entry.TransmitterSite.Contains(query, StringComparison.OrdinalIgnoreCase) ||
@@ -3755,9 +3760,57 @@ namespace FT710Monitor
                 countLabel = $"{matches.Count} {suffix}";
             }
 
+            // Preserve any active column sort when refreshing the grid
+            var activeSorts = StationsGrid.Items.SortDescriptions.ToList();
+            var colDirs = StationsGrid.Columns.Select(c => c.SortDirection).ToList();
+
             StationsGrid.ItemsSource = matches;
+
+            if (activeSorts.Count > 0)
+            {
+                var view = System.Windows.Data.CollectionViewSource.GetDefaultView(matches);
+                if (view != null)
+                {
+                    view.SortDescriptions.Clear();
+                    foreach (var sd in activeSorts)
+                        view.SortDescriptions.Add(sd);
+                }
+                for (int i = 0; i < StationsGrid.Columns.Count && i < colDirs.Count; i++)
+                    StationsGrid.Columns[i].SortDirection = colDirs[i];
+            }
+
             if (!_showingFavorites && StationCountText != null)
                 StationCountText.Text = countLabel;
+        }
+
+        private static bool MatchesLanguageFilter(ScheduleEntry entry, string langTag)
+        {
+            if (string.IsNullOrEmpty(langTag))
+                return true;
+
+            string raw = (entry.Language ?? "").Trim();
+            string disp = (entry.LanguageDisplay ?? "").Trim();
+            string upperRaw = raw.ToUpperInvariant();
+            string upperDisp = disp.ToUpperInvariant();
+
+            bool isUtility = upperRaw.StartsWith("DATA") ||
+                             upperDisp is "DATA" or "BEACON" or "TIME SIGNAL" or "MORSE" or "TELEX" or "FAX" or "RADAR" or "EMAIL" or "PULSE";
+
+            return langTag switch
+            {
+                "DATA_ONLY" => isUtility,
+                "VOICE_ONLY" => !isUtility,
+                "EN" => upperRaw is "E" or "EN" or "ENG" || upperDisp.Contains("ENGLISH"),
+                "SP" => upperRaw is "S" or "SP" or "SPA" || upperDisp.Contains("SPANISH"),
+                "FR" => upperRaw is "F" or "FR" or "FRA" || upperDisp.Contains("FRENCH"),
+                "DE" => upperRaw is "G" or "D" or "DE" or "GER" || upperDisp.Contains("GERMAN"),
+                "PT" => upperRaw is "P" or "PT" or "POR" || upperDisp.Contains("PORTUGUESE"),
+                "AR" => upperRaw is "A" or "AR" or "ARA" || upperDisp.Contains("ARABIC"),
+                "CH" => upperRaw is "C" or "CH" or "CHN" or "M" || upperDisp.Contains("CHINESE") || upperDisp.Contains("MANDARIN"),
+                "RU" => upperRaw is "R" or "RU" or "RUS" || upperDisp.Contains("RUSSIAN"),
+                "JA" => upperRaw is "J" or "JA" or "JPN" || upperDisp.Contains("JAPANESE"),
+                _ => true
+            };
         }
 
         private static bool IsActiveOnUtcDay(string daysField, DayOfWeek utcDay, bool isEibiFormat)
