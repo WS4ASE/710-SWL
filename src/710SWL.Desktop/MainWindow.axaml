@@ -238,7 +238,7 @@
             <Border Grid.Row="3" Background="#000000" BorderBrush="#2E2E2E" BorderThickness="1">
                 <Grid>
                     <DataGrid x:Name="StationsGrid" AutoGenerateColumns="False" IsReadOnly="True"
-                              SelectionMode="Single" CanUserReorderColumns="False" CanUserResizeColumns="True"
+                              SelectionMode="Single" CanUserSortColumns="False" CanUserReorderColumns="False" CanUserResizeColumns="True"
                               GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#222222"
                               Background="#000000" Foreground="#F8FCF8" BorderThickness="0"
                               SelectionChanged="StationsGrid_SelectionChanged"
