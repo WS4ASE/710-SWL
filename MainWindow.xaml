@@ -276,7 +276,7 @@
 
                         <Border Grid.Column="0" Background="#303030" BorderBrush="#464646" BorderThickness="1" CornerRadius="4"
                                 Padding="5,2,5,4" VerticalAlignment="Center" Margin="0,0,18,0"
-                                Cursor="Hand" ToolTip="Click to type a frequency (or press F)" MouseLeftButtonDown="DirectFreqOpen_MouseDown">
+                                Cursor="Hand" ToolTip="Click to switch Active VFO-A / VFO-B on FT-710 (CAT: SV;)" MouseLeftButtonDown="ActiveVfoCard_MouseDown">
                             <StackPanel>
                                 <TextBlock x:Name="VfoALabelText" Text="VFO-A" Foreground="#F8FCF8" FontWeight="Bold" FontStyle="Italic" FontSize="14" HorizontalAlignment="Center" Margin="0,0,0,2"/>
                                 <Border x:Name="VfoAModeBorder" Background="{StaticResource Ft710BlueBadgeBrush}" CornerRadius="3" Width="90" Padding="0,2">
@@ -337,7 +337,9 @@
                     <!-- Bottom Row: Sub-VFO Mode Pill + Sub-VFO Frequency + FREQ / A/B SWAP / UTC Clock -->
                     <DockPanel Grid.Row="1" Margin="0,4,0,0" LastChildFill="False">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,10,0" Cursor="Hand"
+                                        ToolTip="Click to switch Active VFO-A / VFO-B on FT-710 (CAT: SV;)"
+                                        MouseLeftButtonDown="ActiveVfoCard_MouseDown">
                                 <TextBlock x:Name="VfoBLabelText" Text="VFO-B" Foreground="#F8FCF8" FontWeight="Bold" FontStyle="Italic" FontSize="12" HorizontalAlignment="Center" Margin="0,0,0,1"/>
                                 <Border x:Name="VfoBModeBorder" Background="#323696" CornerRadius="3" Width="82" Padding="0,1">
                                     <TextBlock x:Name="VfoBModeText" Text="USB" Foreground="#D8DCF8" FontWeight="Bold" FontSize="13.5" HorizontalAlignment="Center"/>
@@ -345,7 +347,7 @@
                             </StackPanel>
 
                             <TextBlock x:Name="SubVfoTagText" Visibility="Collapsed" Text="VFO-B"/>
-                            <TextBlock x:Name="VfoBFreqText" Text="14.231.000" Foreground="#808080" FontFamily="{StaticResource Ft710FreqFont}" FontSize="26" VerticalAlignment="Center" Margin="0,0,14,0">
+                            <TextBlock x:Name="VfoBFreqText" Text="14.231.000" Foreground="#808080" FontFamily="{StaticResource Ft710FreqFont}" FontSize="26" VerticalAlignment="Center" Margin="0,0,4,0">
                                 <TextBlock.LayoutTransform>
                                     <TransformGroup>
                                         <ScaleTransform ScaleX="1.08" ScaleY="1.0"/>
@@ -353,14 +355,6 @@
                                     </TransformGroup>
                                 </TextBlock.LayoutTransform>
                             </TextBlock>
-
-                            <Button x:Name="DirectFreqBtn" Content="FREQ" ToolTip="Type a frequency directly in kHz or MHz (Shortcut: F)"
-                                    Style="{StaticResource FtSegmentedKeyButton}" Margin="0" Padding="10,4" FontSize="12"
-                                    Click="DirectFreqBtn_Click"/>
-
-                            <Button x:Name="SwapVfoBtn" Content="A/B SWAP" ToolTip="Switch Active VFO-A / VFO-B on FT-710 (CAT: SV;)"
-                                    Style="{StaticResource FtSegmentedKeyButton}" Padding="12,4" FontSize="12"
-                                    Click="SwapVfoBtn_Click"/>
                         </StackPanel>
                     </DockPanel>
                 </Grid>
@@ -516,22 +510,16 @@
                     </StackPanel>
                 </Button>
 
-                <!-- Clickable Schedule Source Tile (matches CAT ONLINE & UTC: LIVE) -->
-                <Border x:Name="DbSourceBorder" Grid.Column="1" Background="{StaticResource Ft710SoftKeyBrush}" BorderBrush="#060606" BorderThickness="1" CornerRadius="0" Padding="8,4" VerticalAlignment="Center" Margin="-1,0,0,0"
-                        Cursor="Hand" ToolTip="Click to switch between EIBI and ILGRadio" MouseLeftButtonDown="DbSourceBadge_MouseLeftButtonDown">
-                    <TextBlock x:Name="DbSourceText" Text="EIBI" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12"/>
-                </Border>
-
                 <!-- Quick Clickable SPAN Filter Toggle -->
-                <Button x:Name="QuickSpanBtn" Grid.Column="2" Content="SPAN: ±0 kHz" Style="{StaticResource FtSegmentedKeyButton}" Padding="8,4"
+                <Button x:Name="QuickSpanBtn" Grid.Column="1" Content="SPAN: ±0 kHz" Style="{StaticResource FtSegmentedKeyButton}" Padding="8,4"
                         ToolTip="Click to cycle frequency span (±0, ±5, ±10, ±25 kHz)" Click="QuickSpanBtn_Click"/>
 
                 <!-- Quick Clickable UTC / ALL HOURS Filter Toggle -->
-                <Button x:Name="QuickAllHoursBtn" Grid.Column="3" Content="UTC: LIVE" Style="{StaticResource FtSegmentedKeyButton}" Padding="8,4"
+                <Button x:Name="QuickAllHoursBtn" Grid.Column="2" Content="UTC: LIVE" Style="{StaticResource FtSegmentedKeyButton}" Padding="8,4"
                         ToolTip="Click to toggle between live UTC broadcasts and ALL HOURS &amp; DAYS" Click="QuickAllHoursBtn_Click"/>
 
                 <!-- Day + UTC Clock Tile (moved from VFO area, replacing QTH) -->
-                <Border Grid.Column="4" Background="{StaticResource Ft710SoftKeyBrush}" BorderBrush="#060606" BorderThickness="1" CornerRadius="0" Padding="8,4" VerticalAlignment="Center" Margin="-1,0,0,0">
+                <Border Grid.Column="3" Background="{StaticResource Ft710SoftKeyBrush}" BorderBrush="#060606" BorderThickness="1" CornerRadius="0" Padding="8,4" VerticalAlignment="Center" Margin="-1,0,0,0">
                     <TextBlock x:Name="UtcClockText" Text="MON 00:00:00Z" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12"/>
                 </Border>
 

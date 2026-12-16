@@ -556,14 +556,7 @@ namespace FT710Monitor
 
         private void UpdateDbSourceIndicator(string sourceLabel)
         {
-            if (DbSourceText == null || DbSourceBorder == null) return;
-
-            bool isIlg = sourceLabel.Contains("ILG", StringComparison.OrdinalIgnoreCase);
-            DbSourceText.Text = isIlg ? "ILGRadio" : "EIBI";
-            DbSourceText.Foreground = InactiveKeyFg;
-            DbSourceBorder.BorderBrush = InactiveKeyBorder;
-            if (TryFindResource("Ft710SoftKeyBrush") is Brush softKeyBrush)
-                DbSourceBorder.Background = softKeyBrush;
+            // Data source is shown and switched in Settings; no main-screen badge.
         }
 
         private static string DetectSourceLabel(List<ScheduleEntry> entries, string fileName)
@@ -2886,6 +2879,11 @@ namespace FT710Monitor
             }
 
             return false;
+        }
+
+        private void ActiveVfoCard_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            SwapVfoBtn_Click(sender, e);
         }
 
         private void SwapVfoBtn_Click(object sender, RoutedEventArgs e)
