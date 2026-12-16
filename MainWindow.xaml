@@ -506,6 +506,7 @@
         <Border Grid.Row="3" Background="#000000" BorderBrush="#2E2E2E" BorderThickness="1">
             <Grid>
                 <DataGrid x:Name="StationsGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                          CanUserSortColumns="False"
                           SelectionMode="Single"
                           SelectionChanged="StationsGrid_SelectionChanged"
                           MouseDoubleClick="StationsGrid_MouseDoubleClick"

@@ -2,6 +2,11 @@
 
 All notable changes to **710 SWL** will be documented in this file.
 
+## [1.3.2] - 2026-12-16
+
+### Changed
+- **Fixed Schedule Table Ordering:** Disabled manual column-header sorting on the active broadcast schedule table (`CanUserSortColumns="False"`) so accidental header clicks cannot reorder or fight with the live UTC/frequency-filtered schedule view.
+
 ## [1.3.1] - 2026-12-15
 
 ### Added
