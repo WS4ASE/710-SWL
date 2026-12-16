@@ -23,6 +23,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using Shapes = System.Windows.Shapes;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
@@ -513,6 +514,8 @@ namespace FT710Monitor
         private string _activeBandBank = "SWL";
         private bool _showFullBand = false;
         private bool _showingFavorites = false;
+        private double _spectrumSpanKhz = 100.0;
+        private double? _spectrumHoverX = null;
         private bool _isSettingsOpen = false;
 
         private const string IlgDownloadPageUrl = "https://www.ilgradio.com/Download/databases/A-B-database.html";
@@ -2321,7 +2324,7 @@ namespace FT710Monitor
             }
 
             CloseDirectFreqEntry();
-            TuneActiveVfo(freqHz, modeName: null, sourceDescription: "direct entry");
+            TuneActiveVfo(freqHz, GetDefaultModeForFrequency(freqHz), sourceDescription: "direct entry");
         }
 
         private static bool TryParseFrequencyInput(string raw, out long freqHz)
@@ -3235,7 +3238,7 @@ namespace FT710Monitor
             if (!IsClickInsideDataGridRow(e.OriginalSource)) return;
             if (StationsGrid.SelectedItem is not ScheduleEntry entry) return;
             long freqHz = (long)Math.Round(entry.FrequencyKhz * 1000.0);
-            TuneActiveVfo(freqHz, "AM", entry.StationName);
+            TuneActiveVfo(freqHz, GetDefaultModeForFrequency(freqHz), entry.StationName);
         }
 
         private void LocationCell_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -3463,12 +3466,368 @@ namespace FT710Monitor
 
             UpdateModeButtonHighlights();
             UpdateBandButtonHighlights();
+            UpdateSpectrumSpanButtons();
 
             double newKhz = activeHz / 1000.0;
             if (Math.Abs(newKhz - _currentFreqKhz) >= 0.05)
             {
                 _currentFreqKhz = newKhz;
                 UpdateFilteredList();
+            }
+
+            RenderSpectrumDisplay();
+        }
+
+        private static string GetDefaultModeForFrequency(long freqHz)
+        {
+            // Amateur radio bands: LSB below 10 MHz (except 60m), USB on 60m and >= 10 MHz; AM outside amateur bands
+            if ((freqHz >= 1_800_000 && freqHz <= 2_000_000) ||   // 160m
+                (freqHz >= 3_500_000 && freqHz <= 4_000_000) ||   // 80m
+                (freqHz >= 7_000_000 && freqHz <= 7_300_000))     // 40m
+            {
+                return "LSB";
+            }
+
+            if ((freqHz >= 5_330_000 && freqHz <= 5_410_000) ||   // 60m
+                (freqHz >= 10_100_000 && freqHz <= 10_150_000) || // 30m
+                (freqHz >= 14_000_000 && freqHz <= 14_350_000) || // 20m
+                (freqHz >= 18_068_000 && freqHz <= 18_168_000) || // 17m
+                (freqHz >= 21_000_000 && freqHz <= 21_450_000) || // 15m
+                (freqHz >= 24_890_000 && freqHz <= 24_990_000) || // 12m
+                (freqHz >= 28_000_000 && freqHz <= 29_700_000) || // 10m
+                (freqHz >= 50_000_000 && freqHz <= 54_000_000))   // 6m
+            {
+                return "USB";
+            }
+
+            return "AM";
+        }
+
+        private void SpectrumSpanBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && double.TryParse(btn.Tag?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double spanKhz))
+            {
+                _spectrumSpanKhz = spanKhz;
+                UpdateSpectrumSpanButtons();
+                RenderSpectrumDisplay();
+            }
+        }
+
+        private void UpdateSpectrumSpanButtons()
+        {
+            Button?[] buttons = { SpecSpan25Btn, SpecSpan50Btn, SpecSpan100Btn, SpecSpan250Btn, SpecSpan500Btn };
+            foreach (var btn in buttons)
+            {
+                if (btn == null) continue;
+                bool active = double.TryParse(btn.Tag?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double s)
+                              && Math.Abs(s - _spectrumSpanKhz) < 0.1;
+                ApplyKeyHighlight(btn, active);
+            }
+        }
+
+        private void SpectrumCanvas_SizeChanged(object sender, SizeChangedEventArgs e) => RenderSpectrumDisplay();
+
+        private void SpectrumCanvas_MouseLeave(object sender, MouseEventArgs e)
+        {
+            _spectrumHoverX = null;
+            if (SpectrumHoverText != null) SpectrumHoverText.Text = "";
+            RenderSpectrumDisplay();
+        }
+
+        private void SpectrumCanvas_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (SpectrumCanvas == null || SpectrumCanvas.ActualWidth <= 10) return;
+            Point pos = e.GetPosition(SpectrumCanvas);
+            _spectrumHoverX = pos.X;
+
+            double centerKhz = (_isVfoBActive ? _freqBHz : _freqAHz) / 1000.0;
+            double minKhz = centerKhz - _spectrumSpanKhz;
+            double hoverKhz = minKhz + (pos.X / SpectrumCanvas.ActualWidth) * (_spectrumSpanKhz * 2.0);
+            var nearest = FindNearestSpectrumStation(hoverKhz, SpectrumCanvas.ActualWidth);
+
+            if (SpectrumHoverText != null)
+            {
+                SpectrumHoverText.Text = nearest != null
+                    ? $"{nearest.FrequencyKhz:F1} kHz  •  {nearest.StationName}"
+                    : $"{hoverKhz:F1} kHz";
+            }
+
+            RenderSpectrumDisplay();
+        }
+
+        private void SpectrumCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (SpectrumCanvas == null || SpectrumCanvas.ActualWidth <= 10) return;
+            double x = e.GetPosition(SpectrumCanvas).X;
+            double centerKhz = (_isVfoBActive ? _freqBHz : _freqAHz) / 1000.0;
+            double minKhz = centerKhz - _spectrumSpanKhz;
+            double clickedKhz = minKhz + (x / SpectrumCanvas.ActualWidth) * (_spectrumSpanKhz * 2.0);
+
+            var nearest = FindNearestSpectrumStation(clickedKhz, SpectrumCanvas.ActualWidth);
+            double targetKhz;
+            string sourceDesc;
+            if (nearest != null)
+            {
+                targetKhz = nearest.FrequencyKhz;
+                sourceDesc = $"spectrum: {nearest.StationName}";
+            }
+            else
+            {
+                double step = _spectrumSpanKhz <= 50.0 ? 0.5 : 1.0;
+                targetKhz = Math.Round(clickedKhz / step) * step;
+                sourceDesc = "spectrum click";
+            }
+
+            long freqHz = Math.Clamp((long)Math.Round(targetKhz * 1000.0), MinFreqHz, MaxFreqHz);
+            string autoMode = GetDefaultModeForFrequency(freqHz);
+            TuneActiveVfo(freqHz, autoMode, sourceDesc);
+        }
+
+        private ScheduleEntry? FindNearestSpectrumStation(double targetKhz, double canvasWidth)
+        {
+            double maxDeltaKhz = (6.0 / Math.Max(1.0, canvasWidth)) * (_spectrumSpanKhz * 2.0);
+            ScheduleEntry? best = null;
+            double bestDelta = maxDeltaKhz;
+
+            DateTime now = DateTime.UtcNow;
+            int nowMinutes = now.Hour * 60 + now.Minute;
+            bool ignoreTime = IgnoreTimeCheck?.IsChecked == true;
+
+            foreach (var entry in _allEntries)
+            {
+                double d = Math.Abs(entry.FrequencyKhz - targetKhz);
+                if (d <= bestDelta)
+                {
+                    bool onAir = ignoreTime || IsEntryOnAirAt(entry, now.DayOfWeek, nowMinutes);
+                    if (onAir || best == null)
+                    {
+                        best = entry;
+                        bestDelta = d;
+                    }
+                }
+            }
+            return best;
+        }
+
+        private static bool IsEntryOnAirAt(ScheduleEntry entry, DayOfWeek utcDay, int nowMinutes)
+        {
+            if (!IsActiveOnUtcDay(entry.Days, utcDay, entry.IsEibiFormat))
+                return false;
+            if (entry.StartMinutesUtc <= entry.EndMinutesUtc)
+                return nowMinutes >= entry.StartMinutesUtc && nowMinutes <= entry.EndMinutesUtc;
+            return nowMinutes >= entry.StartMinutesUtc || nowMinutes <= entry.EndMinutesUtc;
+        }
+
+        private void RenderSpectrumDisplay()
+        {
+            if (SpectrumCanvas == null) return;
+            double w = SpectrumCanvas.ActualWidth;
+            double h = SpectrumCanvas.ActualHeight;
+            if (w <= 20 || h <= 20) return;
+
+            long activeHz = Math.Clamp(_isVfoBActive ? _freqBHz : _freqAHz, MinFreqHz, MaxFreqHz);
+            double centerKhz = activeHz / 1000.0;
+            double minKhz = centerKhz - _spectrumSpanKhz;
+            double maxKhz = centerKhz + _spectrumSpanKhz;
+            double totalSpan = _spectrumSpanKhz * 2.0;
+
+            if (SpectrumRangeText != null)
+                SpectrumRangeText.Text = $"{activeHz / 1_000_000.0:F3} MHz  |  {Math.Max(0, minKhz):F0}–{maxKhz:F0} kHz  (±{_spectrumSpanKhz:F0} kHz)";
+
+            SpectrumCanvas.Children.Clear();
+
+            double plotBottom = h - 16.0;
+            double plotTop = 6.0;
+            double plotHeight = Math.Max(10.0, plotBottom - plotTop);
+
+            // 1. Subtle amateur band shading
+            (double StartKhz, double EndKhz)[] hamBands =
+            {
+                (1800, 2000), (3500, 4000), (5330, 5410), (7000, 7300),
+                (10100, 10150), (14000, 14350), (18068, 18168), (21000, 21450),
+                (24890, 24990), (28000, 29700), (50000, 54000)
+            };
+            var hamShadeBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#101A32"));
+            foreach (var band in hamBands)
+            {
+                double s = Math.Max(minKhz, band.StartKhz);
+                double e = Math.Min(maxKhz, band.EndKhz);
+                if (e > s)
+                {
+                    double x1 = ((s - minKhz) / totalSpan) * w;
+                    double x2 = ((e - minKhz) / totalSpan) * w;
+                    var rect = new Shapes.Rectangle { Width = Math.Max(1, x2 - x1), Height = plotBottom, Fill = hamShadeBrush };
+                    Canvas.SetLeft(rect, x1);
+                    Canvas.SetTop(rect, 0);
+                    SpectrumCanvas.Children.Add(rect);
+                }
+            }
+
+            // 2. Horizontal & vertical grid lines + bottom frequency scale
+            var gridBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#171A26"));
+            var labelBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#8A90A8"));
+            for (int r = 1; r <= 3; r++)
+            {
+                double y = plotTop + (plotHeight * r / 4.0);
+                SpectrumCanvas.Children.Add(new Shapes.Line { X1 = 0, Y1 = y, X2 = w, Y2 = y, Stroke = gridBrush, StrokeThickness = 1 });
+            }
+
+            double tickStepKhz = _spectrumSpanKhz switch
+            {
+                <= 25 => 5,
+                <= 50 => 10,
+                <= 100 => 25,
+                <= 250 => 50,
+                _ => 100
+            };
+            double firstTick = Math.Ceiling(minKhz / tickStepKhz) * tickStepKhz;
+            for (double fk = firstTick; fk <= maxKhz; fk += tickStepKhz)
+            {
+                if (fk < 0) continue;
+                double x = ((fk - minKhz) / totalSpan) * w;
+                SpectrumCanvas.Children.Add(new Shapes.Line { X1 = x, Y1 = 0, X2 = x, Y2 = plotBottom, Stroke = gridBrush, StrokeThickness = 1 });
+
+                var lbl = new TextBlock
+                {
+                    Text = $"{fk:F0}",
+                    Foreground = labelBrush,
+                    FontFamily = new FontFamily("Consolas"),
+                    FontSize = 10
+                };
+                Canvas.SetLeft(lbl, Math.Clamp(x - 14, 2, w - 34));
+                Canvas.SetTop(lbl, plotBottom + 1);
+                SpectrumCanvas.Children.Add(lbl);
+            }
+
+            // 3. Simulated RF noise floor baseline
+            var noiseLine = new Shapes.Polyline
+            {
+                Stroke = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#233054")),
+                StrokeThickness = 1.2
+            };
+            int noisePts = Math.Min(180, (int)(w / 5));
+            for (int i = 0; i <= noisePts; i++)
+            {
+                double nx = (i / (double)Math.Max(1, noisePts)) * w;
+                double ripple = ((i * 37) % 5) * 1.1 + 2.0;
+                noiseLine.Points.Add(new Point(nx, plotBottom - ripple));
+            }
+            SpectrumCanvas.Children.Add(noiseLine);
+
+            // 4. Station carrier peaks from _allEntries
+            DateTime now = DateTime.UtcNow;
+            int nowMinutes = now.Hour * 60 + now.Minute;
+            bool ignoreTime = IgnoreTimeCheck?.IsChecked == true;
+
+            var inSpan = _allEntries
+                .Where(e => e.FrequencyKhz >= minKhz && e.FrequencyKhz <= maxKhz)
+                .GroupBy(e => Math.Round(e.FrequencyKhz, 1))
+                .Select(g =>
+                {
+                    var onAirList = g.Where(e => ignoreTime || IsEntryOnAirAt(e, now.DayOfWeek, nowMinutes)).ToList();
+                    var best = onAirList.FirstOrDefault() ?? g.First();
+                    return new { Entry = best, IsOnAir = onAirList.Count > 0 };
+                })
+                .OrderBy(x => x.IsOnAir ? 1 : 0)
+                .ToList();
+
+            var offAirBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#2D3248"));
+            var onAirBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#4F7BFF"));
+            var onAirCapBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#9CC2FF"));
+            var stationTextBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#C8D6FF"));
+
+            double lastLabelRight = -100;
+            foreach (var item in inSpan)
+            {
+                double x = ((item.Entry.FrequencyKhz - minKhz) / totalSpan) * w;
+                double powerFrac = 0.45;
+                if (double.TryParse(item.Entry.PowerKw, NumberStyles.Float, CultureInfo.InvariantCulture, out double pKw) && pKw > 0)
+                    powerFrac = Math.Clamp(0.28 + Math.Log10(pKw + 1.0) * 0.24, 0.28, 0.90);
+
+                double barH = item.IsOnAir ? plotHeight * powerFrac : plotHeight * 0.20;
+                double yTop = plotBottom - barH;
+
+                SpectrumCanvas.Children.Add(new Shapes.Line
+                {
+                    X1 = x, Y1 = plotBottom, X2 = x, Y2 = yTop,
+                    Stroke = item.IsOnAir ? onAirBrush : offAirBrush,
+                    StrokeThickness = item.IsOnAir ? 2.4 : 1.2
+                });
+
+                if (item.IsOnAir)
+                {
+                    var cap = new Shapes.Ellipse { Width = 5, Height = 5, Fill = onAirCapBrush };
+                    Canvas.SetLeft(cap, x - 2.5);
+                    Canvas.SetTop(cap, yTop - 2.5);
+                    SpectrumCanvas.Children.Add(cap);
+
+                    if (x - 4 > lastLabelRight && x < w - 50)
+                    {
+                        string shortName = item.Entry.StationName.Length > 14
+                            ? item.Entry.StationName[..14]
+                            : item.Entry.StationName;
+                        var stLbl = new TextBlock
+                        {
+                            Text = shortName,
+                            Foreground = stationTextBrush,
+                            FontSize = 9.5,
+                            FontWeight = FontWeights.SemiBold
+                        };
+                        Canvas.SetLeft(stLbl, x + 4);
+                        Canvas.SetTop(stLbl, Math.Max(2, yTop - 6));
+                        SpectrumCanvas.Children.Add(stLbl);
+                        lastLabelRight = x + 4 + shortName.Length * 5.5;
+                    }
+                }
+            }
+
+            // 5. Center VFO passband + orange VFO marker
+            string activeMode = _isVfoBActive ? _modeB : _modeA;
+            double passbandKhz = activeMode.StartsWith("AM", StringComparison.OrdinalIgnoreCase) ? 3.0 : 1.5;
+            double pbWidth = Math.Max(4.0, (passbandKhz * 2.0 / totalSpan) * w);
+            double centerX = w / 2.0;
+
+            var pbRect = new Shapes.Rectangle
+            {
+                Width = pbWidth,
+                Height = plotBottom,
+                Fill = new SolidColorBrush(Color.FromArgb(42, 248, 128, 0))
+            };
+            Canvas.SetLeft(pbRect, centerX - pbWidth / 2.0);
+            Canvas.SetTop(pbRect, 0);
+            SpectrumCanvas.Children.Add(pbRect);
+
+            var vfoMarkerBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F88000"));
+            SpectrumCanvas.Children.Add(new Shapes.Line
+            {
+                X1 = centerX, Y1 = 0, X2 = centerX, Y2 = plotBottom,
+                Stroke = vfoMarkerBrush,
+                StrokeThickness = 1.8
+            });
+
+            var tri = new Shapes.Polygon
+            {
+                Fill = vfoMarkerBrush,
+                Points = new PointCollection
+                {
+                    new Point(centerX - 5, 0),
+                    new Point(centerX + 5, 0),
+                    new Point(centerX, 7)
+                }
+            };
+            SpectrumCanvas.Children.Add(tri);
+
+            // 6. Optional hover crosshair
+            if (_spectrumHoverX.HasValue)
+            {
+                double hx = Math.Clamp(_spectrumHoverX.Value, 0, w);
+                SpectrumCanvas.Children.Add(new Shapes.Line
+                {
+                    X1 = hx, Y1 = 0, X2 = hx, Y2 = plotBottom,
+                    Stroke = new SolidColorBrush(Color.FromArgb(140, 136, 164, 255)),
+                    StrokeThickness = 1,
+                    StrokeDashArray = new DoubleCollection { 3, 3 }
+                });
             }
         }
 
@@ -3781,6 +4140,8 @@ namespace FT710Monitor
 
             if (!_showingFavorites && StationCountText != null)
                 StationCountText.Text = countLabel;
+
+            RenderSpectrumDisplay();
         }
 
         private static bool MatchesLanguageFilter(ScheduleEntry entry, string langTag)
