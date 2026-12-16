@@ -2450,11 +2450,6 @@ namespace FT710Monitor
 
         private void FavoritesGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (FavoritesGrid.SelectedItem is not FavoriteStation fav) return;
-            DetailCirafText.Text = fav.Mode;
-            DetailRemarksText.Text = string.IsNullOrWhiteSpace(fav.Notes)
-                ? $"{fav.Name} ({fav.FrequencyKhz:F1} kHz {fav.Mode}) — Double-click to tune."
-                : $"{fav.Name} — {fav.Notes}";
         }
 
         private void FavoritesGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -2851,17 +2846,6 @@ namespace FT710Monitor
 
         private void StationsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (StationsGrid.SelectedItem is not ScheduleEntry entry)
-            {
-                DetailCirafText.Text = "—";
-                DetailRemarksText.Text = "Select a station row to inspect remarks, notes, and reception zones.";
-                return;
-            }
-
-            DetailCirafText.Text = string.IsNullOrWhiteSpace(entry.CirafZones) ? "—" : entry.CirafZones;
-            DetailRemarksText.Text = string.IsNullOrWhiteSpace(entry.Remarks)
-                ? $"{entry.StationName} — No additional remarks in schedule."
-                : entry.Remarks;
         }
 
         private void StationsGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)

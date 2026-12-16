@@ -50,7 +50,7 @@
             <Setter Property="BorderBrush" Value="#464646"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="14,8"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -85,7 +85,7 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="4,4"/>
             <Setter Property="Margin" Value="2,0"/>
-            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -199,7 +199,7 @@
             <Setter Property="Background" Value="#141414"/>
             <Setter Property="Foreground" Value="#000000"/>
             <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="Padding" Value="6,2"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
         </Style>
@@ -211,9 +211,8 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
         <!-- ROW 0: FT-710 TOP S-METER + VFO-A / VFO-B DISPLAY PANEL (matched to FT-710 screen) -->
@@ -498,8 +497,69 @@
             </Grid>
         </Border>
 
-        <!-- ROW 2: SCHEDULE / FAVORITES / SEARCH / FULL-BAND TOOLBAR -->
-        <Border Grid.Row="2" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" CornerRadius="4" Padding="8,4" Margin="0,0,0,5">
+        <!-- ROW 2: UNIFIED FT-710 STATUS, QUICK FILTERS & SETTINGS BAR (directly under Modes) -->
+        <Border Grid.Row="2" Background="#0D0C0A" BorderBrush="#383838" BorderThickness="1" CornerRadius="0" Padding="8,5" Margin="0,0,0,5">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Clickable CAT Status Tile -->
+                <Button Grid.Column="0" Style="{StaticResource FtSegmentedKeyButton}" Margin="0" Padding="8,4"
+                        ToolTip="Click to connect or disconnect CAT" Click="ConnectBtn_Click">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="CatLed" Width="8" Height="8" Fill="#555555" Margin="0,0,6,0"/>
+                        <TextBlock x:Name="CatBadgeText" Text="CAT STANDBY" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12"/>
+                    </StackPanel>
+                </Button>
+
+                <!-- Clickable Schedule Source Tile -->
+                <Border x:Name="DbSourceBorder" Grid.Column="1" Background="{StaticResource Ft710SoftKeyBrush}" BorderBrush="#060606" BorderThickness="1" CornerRadius="0" Padding="8,4" VerticalAlignment="Center" Margin="-1,0,0,0"
+                        Cursor="Hand" ToolTip="Click to switch between EiBi and ILGRadio" MouseLeftButtonDown="DbSourceBadge_MouseLeftButtonDown">
+                    <TextBlock x:Name="DbSourceText" Text="SOURCE: EIBI" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12"/>
+                </Border>
+
+                <!-- Quick Clickable SPAN Filter Toggle -->
+                <Button x:Name="QuickSpanBtn" Grid.Column="2" Content="SPAN: ±0 kHz" Style="{StaticResource FtSegmentedKeyButton}" Padding="8,4"
+                        ToolTip="Click to cycle frequency span (±0, ±5, ±10, ±25 kHz)" Click="QuickSpanBtn_Click"/>
+
+                <!-- Quick Clickable UTC / ALL HOURS Filter Toggle -->
+                <Button x:Name="QuickAllHoursBtn" Grid.Column="3" Content="UTC: LIVE" Style="{StaticResource FtSegmentedKeyButton}" Padding="8,4" Margin="-1,0,10,0"
+                        ToolTip="Click to toggle between live UTC broadcasts and ALL HOURS &amp; DAYS" Click="QuickAllHoursBtn_Click"/>
+
+                <!-- QTH Grid Square Readout -->
+                <TextBlock x:Name="QthHeaderText" Grid.Column="4" Text="QTH: FM18 (38.50°N, 77.00°W)"
+                           Foreground="#E4E4E4" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+
+                <!-- Live Status Message -->
+                <Border Grid.Column="5" BorderBrush="#262626" BorderThickness="1,0,0,0" Padding="10,0,8,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="StatusText" Text="Ready." Foreground="#E4E4E4" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </Border>
+
+                <!-- Optional Update Available Badge -->
+                <Button x:Name="AppUpdateBadgeBtn" Grid.Column="6" Content="UPDATE" Visibility="Collapsed"
+                        Style="{StaticResource FtSegmentedKeyButton}" Padding="10,4" Margin="0,0,6,0"
+                        Background="#2B1600" BorderBrush="#F88000" Foreground="#F88000"
+                        ToolTip="A newer version of 710 SWL is available — click to review and install"
+                        Click="AppUpdateBadgeBtn_Click"/>
+
+                <!-- Settings Slide-Out Toggle Button -->
+                <Button x:Name="SettingsToggleBtn" Grid.Column="7" Content="SETTINGS ☰"
+                        Style="{StaticResource FtSegmentedKeyButton}" Margin="0" Padding="12,4" FontSize="12"
+                        ToolTip="Open Settings panel (CAT, Schedule, Span, Grid, Updates, About)"
+                        Click="SettingsToggleBtn_Click"/>
+            </Grid>
+        </Border>
+
+        <!-- ROW 3: SCHEDULE / FAVORITES / SEARCH / FULL-BAND TOOLBAR -->
+        <Border Grid.Row="3" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" CornerRadius="0" Padding="8,4" Margin="0,0,0,5">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -521,9 +581,9 @@
 
                 <!-- Center: Live Station Search -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock Text="SEARCH:" Foreground="#F88000" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBlock Text="SEARCH:" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <TextBox x:Name="SearchBox" Width="280" Background="#000000" Foreground="#F8FCF8" CaretBrush="#F88000"
-                             BorderBrush="#464646" BorderThickness="1" FontSize="12.5" Padding="6,2"
+                             BorderBrush="#383838" BorderThickness="1" FontSize="12" Padding="6,2"
                              ToolTip="Filter by station name, language (e.g. EN), country, target area, or frequency"
                              TextChanged="SearchBox_TextChanged"/>
                     <Button x:Name="ClearSearchBtn" Content="✕" Style="{StaticResource FtMiniKeyButton}" Padding="7,2" Margin="4,0,0,0"
@@ -534,13 +594,13 @@
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="FullBandBtn" Content="FULL BAND" Style="{StaticResource FtSegmentedKeyButton}" Margin="0,0,10,0" Padding="10,4"
                             ToolTip="Show all active stations across the entire current band (instead of only around VFO)" Click="FullBandBtn_Click"/>
-                    <TextBlock x:Name="StationCountText" Text="0 stations" Foreground="#6064F8" FontFamily="Consolas" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="StationCountText" Text="0 stations" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- ROW 3: ACTIVE STATIONS TABLE & FAVORITES TABLE -->
-        <Border Grid.Row="3" Background="#000000" BorderBrush="#2E2E2E" BorderThickness="1">
+        <!-- ROW 4: ACTIVE STATIONS TABLE & FAVORITES TABLE -->
+        <Border Grid.Row="4" Background="#000000" BorderBrush="#2E2E2E" BorderThickness="1">
             <Grid>
                 <DataGrid x:Name="StationsGrid" AutoGenerateColumns="False" IsReadOnly="True"
                           CanUserSortColumns="False"
@@ -607,88 +667,6 @@
                         <DataGridTextColumn Header="NOTES" Binding="{Binding Notes}" Width="*"/>
                     </DataGrid.Columns>
                 </DataGrid>
-            </Grid>
-        </Border>
-
-        <!-- ROW 4: SELECTED STATION DETAIL STRIP (CIRAF ZONES & REMARKS / NOTES) -->
-        <Border Grid.Row="4" Background="{StaticResource Ft710TileBrush}" BorderBrush="#383838" BorderThickness="1" CornerRadius="4" Padding="10,5" Margin="0,6,0,0">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="260"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="CIRAF ZONES: " Foreground="#F88000" FontWeight="Bold" FontSize="12"/>
-                    <TextBlock x:Name="DetailCirafText" Text="—" Foreground="#F8FCF8" FontFamily="Consolas" FontSize="12" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="REMARKS / NOTES: " Foreground="#F88000" FontWeight="Bold" FontSize="12"/>
-                    <TextBlock x:Name="DetailRemarksText" Text="Select a station row to inspect remarks, notes, and reception zones."
-                               Foreground="#CCCCCC" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- ROW 5: UNIFIED FT-710 BOTTOM STATUS, QUICK FILTERS & SETTINGS FOOTER BAR -->
-        <Border Grid.Row="5" Background="#0D0C0A" BorderBrush="#383838" BorderThickness="1" CornerRadius="4" Padding="8,5" Margin="0,6,0,0">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <!-- Clickable CAT Status Pill (1-click Connect / Disconnect) -->
-                <Button Grid.Column="0" Style="{StaticResource FtMiniKeyButton}" Padding="8,4" Margin="0,0,6,0"
-                        ToolTip="Click to connect or disconnect CAT" Click="ConnectBtn_Click">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="CatLed" Width="9" Height="9" Fill="#555555" Margin="0,0,7,0"/>
-                        <TextBlock x:Name="CatBadgeText" Text="CAT STANDBY" Foreground="#F80000" FontWeight="Bold" FontSize="11.5"/>
-                    </StackPanel>
-                </Button>
-
-                <!-- Clickable Schedule Source Badge (1-click toggle EiBi / ILGRadio) -->
-                <Border x:Name="DbSourceBorder" Grid.Column="1" Background="#121438" BorderBrush="#6064F8" BorderThickness="1" CornerRadius="3" Padding="7,2" VerticalAlignment="Center" Margin="0,0,6,0"
-                        Cursor="Hand" ToolTip="Click to switch between EiBi and ILGRadio" MouseLeftButtonDown="DbSourceBadge_MouseLeftButtonDown">
-                    <TextBlock x:Name="DbSourceText" Text="SOURCE: EIBI" Foreground="#6064F8" FontFamily="Consolas" FontWeight="Bold" FontSize="11.5"/>
-                </Border>
-
-                <!-- Quick Clickable SPAN Filter Toggle -->
-                <Button x:Name="QuickSpanBtn" Grid.Column="2" Content="SPAN: ±0 kHz" Style="{StaticResource FtMiniKeyButton}" Padding="8,4" Margin="0,0,6,0"
-                        ToolTip="Click to cycle frequency span (±0, ±5, ±10, ±25 kHz)" Click="QuickSpanBtn_Click"/>
-
-                <!-- Quick Clickable UTC / ALL HOURS Filter Toggle -->
-                <Button x:Name="QuickAllHoursBtn" Grid.Column="3" Content="UTC: LIVE" Style="{StaticResource FtMiniKeyButton}" Padding="8,4" Margin="0,0,8,0"
-                        ToolTip="Click to toggle between live UTC broadcasts and ALL HOURS &amp; DAYS" Click="QuickAllHoursBtn_Click"/>
-
-                <!-- QTH Grid Square Readout -->
-                <TextBlock x:Name="QthHeaderText" Grid.Column="4" Text="QTH: FM18 (38.50°N, 77.00°W)"
-                           Foreground="#6064F8" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,10,0"/>
-
-                <!-- Live Status Message -->
-                <Border Grid.Column="5" BorderBrush="#2E2E2E" BorderThickness="1,0,0,0" Padding="10,0,8,0" VerticalAlignment="Center">
-                    <TextBlock x:Name="StatusText" Text="Ready." Foreground="#D0D0D0" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                </Border>
-
-                <!-- Optional Update Available Badge (shown when a newer GitHub release is available) -->
-                <Button x:Name="AppUpdateBadgeBtn" Grid.Column="6" Content="UPDATE" Visibility="Collapsed"
-                        Style="{StaticResource FtMiniKeyButton}" Padding="10,4" Margin="0,0,6,0"
-                        Background="#2B1600" BorderBrush="#F88000" Foreground="#F88000"
-                        ToolTip="A newer version of 710 SWL is available — click to review and install"
-                        Click="AppUpdateBadgeBtn_Click"/>
-
-                <!-- Settings Slide-Out Toggle Button -->
-                <Button x:Name="SettingsToggleBtn" Grid.Column="7" Content="SETTINGS ☰"
-                        Style="{StaticResource FtSoftKeyButton}" Padding="14,5" FontSize="12.5"
-                        BorderBrush="#6064F8" ToolTip="Open Settings panel (CAT, Schedule, Span, Grid, Updates, About)"
-                        Click="SettingsToggleBtn_Click"/>
             </Grid>
         </Border>
         </Grid>
