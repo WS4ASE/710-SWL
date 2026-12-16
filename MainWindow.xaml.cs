@@ -40,6 +40,12 @@ namespace FT710Monitor
         public string ActiveScheduleMode { get; set; } = "EIBI";
         public string BandBank { get; set; } = "SWL";
         public bool ShowFullBand { get; set; } = false;
+        public string IlgUsername { get; set; } = "";
+        public string IlgPasswordProtected { get; set; } = "";
+        public string IlgEdition { get; set; } = "A";
+        public bool IlgAutoUpdate { get; set; } = true;
+        public DateTimeOffset? LastIlgModifiedUtc { get; set; }
+        public string LastIlgEdition { get; set; } = "";
     }
 
     public class FavoriteStation
@@ -119,10 +125,19 @@ namespace FT710Monitor
         private DateTimeOffset? _lastEibiModifiedUtc;
         private string _customSchedulePath = "";
         private string _activeScheduleMode = "EIBI";
+        private string _ilgUsername = "";
+        private string _ilgPasswordProtected = "";
+        private string _ilgEdition = "A";
+        private bool _ilgAutoUpdate = true;
+        private DateTimeOffset? _lastIlgModifiedUtc = null;
+        private string _lastIlgEdition = "";
+        private bool _isUpdatingIlg = false;
         private string _activeBandBank = "SWL";
         private bool _showFullBand = false;
         private bool _showingFavorites = false;
         private bool _isSettingsOpen = false;
+
+        private const string IlgDownloadPageUrl = "https://www.ilgradio.com/Download/databases/A-B-database.html";
 
         private static readonly HttpClient SharedHttpClient = new()
         {
@@ -141,7 +156,7 @@ namespace FT710Monitor
         {
             InitializeComponent();
 
-            SharedHttpClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.1 (WS4ASE)");
+            SharedHttpClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.2 (WS4ASE)");
 
             _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _clockTimer.Tick += (_, _) =>
@@ -170,8 +185,9 @@ namespace FT710Monitor
             LoadDefaultSchedule();
             TryAutoConnectCat();
 
-            // Check eibispace.de in the background for seasonal or mid-season updates
+            // Check eibispace.de or ilgradio.com in the background for schedule updates
             _ = CheckAndUpdateEibiAsync(manualTrigger: false);
+            _ = CheckAndUpdateIlgAsync(manualTrigger: false);
         }
 
         /// <summary>
@@ -267,9 +283,12 @@ namespace FT710Monitor
 
             if (IlgFilePathText != null)
             {
+                bool hasCreds = HasSavedIlgCredentials();
+                string loginSuffix = hasCreds ? $"  |  Login: {_ilgUsername} (Ver. {_ilgEdition})" : "";
+
                 if (!string.IsNullOrWhiteSpace(_customSchedulePath) && File.Exists(_customSchedulePath))
                 {
-                    IlgFilePathText.Text = $"ILGRadio file: {Path.GetFileName(_customSchedulePath)}";
+                    IlgFilePathText.Text = $"ILGRadio: {Path.GetFileName(_customSchedulePath)}{loginSuffix}";
                     IlgFilePathText.ToolTip = _customSchedulePath;
                 }
                 else
@@ -277,13 +296,18 @@ namespace FT710Monitor
                     string? localIlg = FindLocalIlgFile();
                     if (localIlg != null)
                     {
-                        IlgFilePathText.Text = $"ILGRadio file: {Path.GetFileName(localIlg)} (in app folder)";
+                        IlgFilePathText.Text = $"ILGRadio: {Path.GetFileName(localIlg)} (in app folder){loginSuffix}";
                         IlgFilePathText.ToolTip = localIlg;
+                    }
+                    else if (hasCreds)
+                    {
+                        IlgFilePathText.Text = $"ILGRadio: Login saved ({_ilgUsername}, Ver. {_ilgEdition}) — click UPDATE ILG";
+                        IlgFilePathText.ToolTip = "Click UPDATE ILG to download the latest ILGRadio database using your saved credentials.";
                     }
                     else
                     {
-                        IlgFilePathText.Text = "ILGRadio file: Built-in Demo Sample (click LOAD ILG FILE...)";
-                        IlgFilePathText.ToolTip = "Includes sample time-signal stations in ILGRadio CSV format. Click LOAD ILG FILE... to use your full ILGRadio database.";
+                        IlgFilePathText.Text = "ILGRadio: Demo Sample (use UPDATE ILG or LOAD ILG FILE...)";
+                        IlgFilePathText.ToolTip = "Includes sample time-signal stations in ILGRadio CSV format. Click UPDATE ILG with your subscription login or LOAD ILG FILE... to use your full ILGRadio database.";
                     }
                 }
             }
@@ -461,6 +485,539 @@ namespace FT710Monitor
             }
         }
 
+        private bool HasSavedIlgCredentials()
+        {
+            return !string.IsNullOrWhiteSpace(_ilgUsername) &&
+                   !string.IsNullOrWhiteSpace(_ilgPasswordProtected);
+        }
+
+        private static string NormalizeIlgEdition(string? edition)
+        {
+            if (string.Equals(edition, "B", StringComparison.OrdinalIgnoreCase)) return "B";
+            if (string.Equals(edition, "N", StringComparison.OrdinalIgnoreCase)) return "N";
+            return "A";
+        }
+
+        private static string[] GetIlgEditionTargetFiles(string edition)
+        {
+            return NormalizeIlgEdition(edition) switch
+            {
+                "B" => new[] { "ilgbbcsv.zip", "ilgbbtxt.zip", "ilgbbdbf.zip" },
+                "N" => new[] { "ilgndata.zip", "ilgdata.zip" },
+                _ => new[] { "ilgaacsv.zip", "ilgaatxt.zip", "ilgaadbf.zip" }
+            };
+        }
+
+        private static List<Uri> ExtractIlgDownloadUrlsFromHtml(string html, Uri baseUri, string edition)
+        {
+            var results = new List<Uri>();
+            if (string.IsNullOrWhiteSpace(html)) return results;
+
+            string[] targets = GetIlgEditionTargetFiles(edition);
+            var allHrefs = new List<Uri>();
+
+            foreach (Match m in Regex.Matches(html, @"href\s*=\s*[""']([^""']+)[""']", RegexOptions.IgnoreCase))
+            {
+                string decoded = WebUtility.HtmlDecode(m.Groups[1].Value).Trim();
+                if (string.IsNullOrEmpty(decoded) || decoded.StartsWith('#') ||
+                    decoded.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase) ||
+                    decoded.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (Uri.TryCreate(baseUri, decoded, out Uri? resolved) &&
+                    (resolved.Scheme == Uri.UriSchemeHttp || resolved.Scheme == Uri.UriSchemeHttps))
+                {
+                    allHrefs.Add(resolved);
+                }
+            }
+
+            foreach (string target in targets)
+            {
+                foreach (Uri uri in allHrefs)
+                {
+                    string fileName = Path.GetFileName(uri.AbsolutePath);
+                    if (string.Equals(fileName, target, StringComparison.OrdinalIgnoreCase) &&
+                        !results.Any(u => u.AbsoluteUri.Equals(uri.AbsoluteUri, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        results.Add(uri);
+                    }
+                }
+            }
+
+            // Fallback: match any .zip URL containing the target stem (e.g. query string or alternate filename)
+            if (results.Count == 0)
+            {
+                foreach (string target in targets)
+                {
+                    string stem = Path.GetFileNameWithoutExtension(target);
+                    foreach (Uri uri in allHrefs)
+                    {
+                        if (uri.AbsoluteUri.Contains(stem, StringComparison.OrdinalIgnoreCase) &&
+                            uri.AbsoluteUri.Contains(".zip", StringComparison.OrdinalIgnoreCase) &&
+                            !results.Any(u => u.AbsoluteUri.Equals(uri.AbsoluteUri, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            results.Add(uri);
+                        }
+                    }
+                }
+            }
+
+            return results;
+        }
+
+        private async void UpdateIlgBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (!HasSavedIlgCredentials())
+            {
+                bool downloadNow = ShowIlgCredentialsDialog();
+                if (downloadNow)
+                    await CheckAndUpdateIlgAsync(manualTrigger: true, forceDownload: true);
+                return;
+            }
+
+            await CheckAndUpdateIlgAsync(manualTrigger: true, forceDownload: false);
+        }
+
+        private async void IlgLoginBtn_Click(object sender, RoutedEventArgs e)
+        {
+            bool downloadNow = ShowIlgCredentialsDialog();
+            if (downloadNow)
+                await CheckAndUpdateIlgAsync(manualTrigger: true, forceDownload: true);
+        }
+
+        private bool ShowIlgCredentialsDialog()
+        {
+            bool triggerDownload = false;
+
+            var dlg = new Window
+            {
+                Title = "ILGRadio Account & Auto-Update",
+                Width = 460,
+                SizeToContent = SizeToContent.Height,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                ResizeMode = ResizeMode.NoResize,
+                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#141414")),
+                Foreground = new SolidColorBrush(Colors.White)
+            };
+
+            var root = new StackPanel { Margin = new Thickness(18) };
+
+            root.Children.Add(new TextBlock
+            {
+                Text = "ILGRADIO AUTOMATIC DOWNLOAD",
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F88000")),
+                FontSize = 14,
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(0, 0, 0, 6)
+            });
+
+            root.Children.Add(new TextBlock
+            {
+                Text = "Enter your ILGRadio subscriber credentials to automatically download the latest database from ilgradio.com.",
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#C8C8C8")),
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 12)
+            });
+
+            var inputBg = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#242424"));
+            var inputBorder = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#555555"));
+            var labelFg = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#D0D0D0"));
+
+            root.Children.Add(new TextBlock { Text = "USERNAME", Foreground = labelFg, FontSize = 11.5, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 4) });
+            var userBox = new TextBox
+            {
+                Text = _ilgUsername,
+                Background = inputBg,
+                Foreground = Brushes.White,
+                CaretBrush = Brushes.White,
+                BorderBrush = inputBorder,
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(8, 6, 8, 6),
+                FontSize = 13,
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+            root.Children.Add(userBox);
+
+            root.Children.Add(new TextBlock { Text = "PASSWORD", Foreground = labelFg, FontSize = 11.5, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 4) });
+            var passBox = new PasswordBox
+            {
+                Password = UnprotectSecret(_ilgPasswordProtected),
+                Background = inputBg,
+                Foreground = Brushes.White,
+                CaretBrush = Brushes.White,
+                BorderBrush = inputBorder,
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(8, 6, 8, 6),
+                FontSize = 13,
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+            root.Children.Add(passBox);
+
+            root.Children.Add(new TextBlock { Text = "DATABASE EDITION", Foreground = labelFg, FontSize = 11.5, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 4) });
+            var editionCombo = new ComboBox
+            {
+                FontSize = 12.5,
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+            var itemA = new ComboBoxItem { Content = "Version A — Complete SW + Utility (~88k entries)", Tag = "A" };
+            var itemB = new ComboBoxItem { Content = "Version B — Broadcast, Weather & Time (~15k entries)", Tag = "B" };
+            var itemN = new ComboBoxItem { Content = "Version N — Compact SW + Utility (~40k entries)", Tag = "N" };
+            editionCombo.Items.Add(itemA);
+            editionCombo.Items.Add(itemB);
+            editionCombo.Items.Add(itemN);
+            editionCombo.SelectedItem = NormalizeIlgEdition(_ilgEdition) switch
+            {
+                "B" => itemB,
+                "N" => itemN,
+                _ => itemA
+            };
+            root.Children.Add(editionCombo);
+
+            var autoCheck = new CheckBox
+            {
+                Content = "Check ilgradio.com automatically on startup (when ILGRadio is active)",
+                IsChecked = _ilgAutoUpdate,
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#D8D8D8")),
+                FontSize = 12,
+                Margin = new Thickness(0, 2, 0, 8)
+            };
+            root.Children.Add(autoCheck);
+
+            root.Children.Add(new TextBlock
+            {
+                Text = "Your password is encrypted locally with Windows DPAPI (current Windows user only) and is only sent to ilgradio.com.",
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#8E8E8E")),
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 8)
+            });
+
+            var subBlock = new TextBlock { FontSize = 11.5, Margin = new Thickness(0, 0, 0, 14) };
+            subBlock.Inlines.Add(new Run("Need a subscription? ") { Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#A8A8A8")) });
+            var subLink = new Hyperlink(new Run("ilgradio.com/password-order/"))
+            {
+                NavigateUri = new Uri("https://www.ilgradio.com/password-order/"),
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#8090FF"))
+            };
+            subLink.RequestNavigate += (_, args) =>
+            {
+                try { Process.Start(new ProcessStartInfo(args.Uri.AbsoluteUri) { UseShellExecute = true }); } catch { }
+                args.Handled = true;
+            };
+            subBlock.Inlines.Add(subLink);
+            root.Children.Add(subBlock);
+
+            bool SaveInputs(bool requireCredentials)
+            {
+                string u = userBox.Text.Trim();
+                string p = passBox.Password;
+                if (requireCredentials && (string.IsNullOrEmpty(u) || string.IsNullOrEmpty(p)))
+                {
+                    MessageBox.Show(dlg, "Please enter both your ILGRadio username and password.", "Missing Credentials", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return false;
+                }
+
+                string newEdition = NormalizeIlgEdition((editionCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString());
+                bool editionChanged = !string.Equals(_ilgEdition, newEdition, StringComparison.OrdinalIgnoreCase);
+
+                _ilgUsername = u;
+                _ilgPasswordProtected = string.IsNullOrEmpty(p) ? "" : ProtectSecret(p);
+                _ilgEdition = newEdition;
+                _ilgAutoUpdate = autoCheck.IsChecked == true;
+                if (editionChanged)
+                    _lastIlgModifiedUtc = null;
+
+                SaveSettings();
+                UpdateScheduleSourceUI();
+                return true;
+            }
+
+            var btnRow = new DockPanel { LastChildFill = false };
+
+            var clearBtn = new Button
+            {
+                Content = "CLEAR",
+                Padding = new Thickness(10, 6, 10, 6),
+                FontSize = 12,
+                Style = (Style)FindResource("FtSoftKeyButton"),
+                ToolTip = "Remove saved ILGRadio username and encrypted password"
+            };
+            clearBtn.Click += (_, _) =>
+            {
+                _ilgUsername = "";
+                _ilgPasswordProtected = "";
+                _lastIlgModifiedUtc = null;
+                userBox.Text = "";
+                passBox.Password = "";
+                SaveSettings();
+                UpdateScheduleSourceUI();
+                StatusText.Text = "Cleared saved ILGRadio credentials.";
+            };
+            DockPanel.SetDock(clearBtn, Dock.Left);
+            btnRow.Children.Add(clearBtn);
+
+            var rightBtns = new StackPanel { Orientation = Orientation.Horizontal };
+            DockPanel.SetDock(rightBtns, Dock.Right);
+
+            var cancelBtn = new Button
+            {
+                Content = "CANCEL",
+                Padding = new Thickness(12, 6, 12, 6),
+                FontSize = 12,
+                Margin = new Thickness(0, 0, 6, 0),
+                Style = (Style)FindResource("FtSoftKeyButton"),
+                IsCancel = true
+            };
+            cancelBtn.Click += (_, _) => dlg.Close();
+            rightBtns.Children.Add(cancelBtn);
+
+            var saveBtn = new Button
+            {
+                Content = "SAVE",
+                Padding = new Thickness(12, 6, 12, 6),
+                FontSize = 12,
+                Margin = new Thickness(0, 0, 6, 0),
+                Style = (Style)FindResource("FtSoftKeyButton")
+            };
+            saveBtn.Click += (_, _) =>
+            {
+                if (SaveInputs(requireCredentials: false))
+                    dlg.Close();
+            };
+            rightBtns.Children.Add(saveBtn);
+
+            var downloadBtn = new Button
+            {
+                Content = "SAVE & DOWNLOAD",
+                Padding = new Thickness(12, 6, 12, 6),
+                FontSize = 12,
+                FontWeight = FontWeights.Bold,
+                Style = (Style)FindResource("FtSoftKeyButton"),
+                Background = AmberBankBg,
+                BorderBrush = AmberBankBorder,
+                Foreground = Ft710WhiteFg,
+                IsDefault = true
+            };
+            downloadBtn.Click += (_, _) =>
+            {
+                if (SaveInputs(requireCredentials: true))
+                {
+                    triggerDownload = true;
+                    dlg.Close();
+                }
+            };
+            rightBtns.Children.Add(downloadBtn);
+
+            btnRow.Children.Add(rightBtns);
+            root.Children.Add(btnRow);
+
+            dlg.Content = root;
+            dlg.SourceInitialized += (_, _) => ApplyDarkTitleBar(dlg);
+            dlg.Loaded += (_, _) =>
+            {
+                if (string.IsNullOrEmpty(userBox.Text)) userBox.Focus();
+                else passBox.Focus();
+            };
+            dlg.ShowDialog();
+            return triggerDownload;
+        }
+
+        private async Task CheckAndUpdateIlgAsync(bool manualTrigger, bool forceDownload = false)
+        {
+            if (_isUpdatingIlg) return;
+            if (!manualTrigger &&
+                (!string.Equals(_activeScheduleMode, "ILG", StringComparison.OrdinalIgnoreCase) || !_ilgAutoUpdate))
+                return;
+
+            if (!HasSavedIlgCredentials())
+                return;
+
+            string password = UnprotectSecret(_ilgPasswordProtected);
+            if (string.IsNullOrEmpty(password))
+            {
+                if (manualTrigger)
+                    StatusText.Text = "Saved ILGRadio password could not be decrypted. Please re-enter it in ILG LOGIN.";
+                return;
+            }
+
+            string edition = NormalizeIlgEdition(_ilgEdition);
+            string cachedPath = Path.Combine(ScheduleCacheDir, $"ilgradio-{edition.ToLowerInvariant()}.zip");
+
+            _isUpdatingIlg = true;
+            try
+            {
+                if (manualTrigger)
+                {
+                    if (UpdateIlgBtn != null) UpdateIlgBtn.IsEnabled = false;
+                    StatusText.Text = $"Checking ilgradio.com for Version {edition} database...";
+                }
+
+                // Step 1: Discover the current season's download link(s) from the public A-B database page
+                string pageHtml;
+                using (var pageClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) })
+                {
+                    pageClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.2 (WS4ASE)");
+                    pageHtml = await pageClient.GetStringAsync(IlgDownloadPageUrl);
+                }
+
+                var candidateUrls = ExtractIlgDownloadUrlsFromHtml(pageHtml, new Uri(IlgDownloadPageUrl), edition);
+                if (candidateUrls.Count == 0)
+                {
+                    if (manualTrigger)
+                        StatusText.Text = $"Could not locate Version {edition} ZIP link on ilgradio.com. Use LOAD ILG FILE... instead.";
+                    return;
+                }
+
+                // Step 2: Download with user-supplied HTTP Basic / Digest credentials
+                using var handler = new HttpClientHandler
+                {
+                    Credentials = new NetworkCredential(_ilgUsername, password),
+                    PreAuthenticate = true,
+                    AllowAutoRedirect = true
+                };
+                using var authClient = new HttpClient(handler)
+                {
+                    Timeout = TimeSpan.FromSeconds(60)
+                };
+                authClient.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/1.2 (WS4ASE)");
+
+                bool sendIfModified = !forceDownload &&
+                                      File.Exists(cachedPath) &&
+                                      string.Equals(_lastIlgEdition, edition, StringComparison.OrdinalIgnoreCase) &&
+                                      _lastIlgModifiedUtc.HasValue;
+
+                foreach (Uri downloadUri in candidateUrls)
+                {
+                    try
+                    {
+                        if (manualTrigger)
+                            StatusText.Text = $"Downloading {Path.GetFileName(downloadUri.AbsolutePath)} from ilgradio.com...";
+
+                        using var req = new HttpRequestMessage(HttpMethod.Get, downloadUri);
+                        if (sendIfModified && _lastIlgModifiedUtc.HasValue)
+                            req.Headers.IfModifiedSince = _lastIlgModifiedUtc.Value;
+
+                        HttpResponseMessage response = await authClient.SendAsync(req);
+
+                        // Fallback for servers that require preemptive Basic auth without sending WWW-Authenticate
+                        if (response.StatusCode == HttpStatusCode.Unauthorized && response.Headers.WwwAuthenticate.Count == 0)
+                        {
+                            response.Dispose();
+                            using var retryReq = new HttpRequestMessage(HttpMethod.Get, downloadUri);
+                            string basicToken = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{_ilgUsername}:{password}"));
+                            retryReq.Headers.Authorization = new AuthenticationHeaderValue("Basic", basicToken);
+                            if (sendIfModified && _lastIlgModifiedUtc.HasValue)
+                                retryReq.Headers.IfModifiedSince = _lastIlgModifiedUtc.Value;
+                            response = await authClient.SendAsync(retryReq);
+                        }
+
+                        using (response)
+                        {
+                            if (response.StatusCode == HttpStatusCode.NotModified)
+                            {
+                                if (manualTrigger)
+                                {
+                                    _customSchedulePath = cachedPath;
+                                    _activeScheduleMode = "ILG";
+                                    SaveSettings();
+                                    LoadDefaultSchedule();
+                                    StatusText.Text = $"ILGRadio (Ver. {edition}) is already up to date ({_allEntries.Count:N0} entries).";
+                                }
+                                return;
+                            }
+
+                            if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
+                            {
+                                StatusText.Text = $"ILGRadio login rejected (HTTP {(int)response.StatusCode}). Check username/password in ILG LOGIN.";
+                                if (manualTrigger)
+                                {
+                                    var res = MessageBox.Show(
+                                        $"ILGRadio rejected the login credentials (HTTP {(int)response.StatusCode}).\n\nWould you like to update your username and password now?",
+                                        "ILGRadio Authentication Failed",
+                                        MessageBoxButton.YesNo,
+                                        MessageBoxImage.Warning);
+                                    if (res == MessageBoxResult.Yes)
+                                    {
+                                        _isUpdatingIlg = false;
+                                        if (UpdateIlgBtn != null) UpdateIlgBtn.IsEnabled = true;
+                                        bool retry = ShowIlgCredentialsDialog();
+                                        if (retry)
+                                            await CheckAndUpdateIlgAsync(manualTrigger: true, forceDownload: true);
+                                    }
+                                }
+                                return;
+                            }
+
+                            if (!response.IsSuccessStatusCode)
+                                continue;
+
+                            byte[] rawBytes = await response.Content.ReadAsByteArrayAsync();
+                            bool isZip = rawBytes.Length >= 4 && rawBytes[0] == (byte)'P' && rawBytes[1] == (byte)'K';
+                            if (!isZip)
+                            {
+                                string head = Encoding.Latin1.GetString(rawBytes, 0, Math.Min(rawBytes.Length, 400));
+                                if (head.Contains("<html", StringComparison.OrdinalIgnoreCase) ||
+                                    head.Contains("<!doctype", StringComparison.OrdinalIgnoreCase))
+                                    continue;
+                            }
+
+                            Directory.CreateDirectory(ScheduleCacheDir);
+                            string tempPath = cachedPath + ".tmp";
+                            await File.WriteAllBytesAsync(tempPath, rawBytes);
+                            File.Move(tempPath, cachedPath, overwrite: true);
+
+                            if (manualTrigger)
+                                StatusText.Text = $"Parsing ILGRadio Ver. {edition} ({rawBytes.Length / 1024.0 / 1024.0:F1} MB)...";
+
+                            var parsed = await Task.Run(() => LoadScheduleFromFilePath(cachedPath));
+                            if (parsed.Count == 0)
+                                continue;
+
+                            _lastIlgEdition = edition;
+                            _lastIlgModifiedUtc = response.Content.Headers.LastModified ?? DateTimeOffset.UtcNow;
+                            _customSchedulePath = cachedPath;
+                            if (manualTrigger)
+                                _activeScheduleMode = "ILG";
+                            SaveSettings();
+
+                            if (string.Equals(_activeScheduleMode, "ILG", StringComparison.OrdinalIgnoreCase))
+                            {
+                                _allEntries = parsed;
+                                RecalculateAllPaths();
+                                UpdateFilteredList();
+
+                                string stamp = _lastIlgModifiedUtc.Value.UtcDateTime.ToString("yyyy-MM-dd");
+                                UpdateDbSourceIndicator($"ILGRadio (Ver. {edition})");
+                                UpdateScheduleSourceUI();
+                                StatusText.Text = $"Updated ILGRadio Ver. {edition} ({stamp}): {_allEntries.Count:N0} entries loaded.";
+                            }
+                            return;
+                        }
+                    }
+                    catch
+                    {
+                        // Try next candidate ZIP format for this edition
+                    }
+                }
+
+                if (manualTrigger)
+                    StatusText.Text = $"Could not download ILGRadio Ver. {edition} from ilgradio.com. Keeping existing schedule ({_allEntries.Count:N0} entries).";
+            }
+            catch (Exception ex)
+            {
+                if (manualTrigger)
+                    StatusText.Text = $"ILGRadio update failed: {ex.Message}";
+            }
+            finally
+            {
+                _isUpdatingIlg = false;
+                if (manualTrigger && UpdateIlgBtn != null)
+                    UpdateIlgBtn.IsEnabled = true;
+            }
+        }
+
         private void GridSquareBox_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (_isInitializing || GridSquareBox == null) return;
@@ -613,6 +1170,12 @@ namespace FT710Monitor
                 _activeScheduleMode = string.IsNullOrWhiteSpace(settings.ActiveScheduleMode) ? "EIBI" : settings.ActiveScheduleMode;
                 _activeBandBank = string.Equals(settings.BandBank, "HAM", StringComparison.OrdinalIgnoreCase) ? "HAM" : "SWL";
                 _showFullBand = settings.ShowFullBand;
+                _ilgUsername = settings.IlgUsername ?? "";
+                _ilgPasswordProtected = settings.IlgPasswordProtected ?? "";
+                _ilgEdition = NormalizeIlgEdition(settings.IlgEdition);
+                _ilgAutoUpdate = settings.IlgAutoUpdate;
+                _lastIlgModifiedUtc = settings.LastIlgModifiedUtc;
+                _lastIlgEdition = settings.LastIlgEdition ?? "";
 
                 if (!string.IsNullOrWhiteSpace(settings.ComPort) && PortCombo.Items.Contains(settings.ComPort))
                 {
@@ -680,7 +1243,13 @@ namespace FT710Monitor
                     CustomSchedulePath = _customSchedulePath,
                     ActiveScheduleMode = _activeScheduleMode,
                     BandBank = _activeBandBank,
-                    ShowFullBand = _showFullBand
+                    ShowFullBand = _showFullBand,
+                    IlgUsername = _ilgUsername,
+                    IlgPasswordProtected = _ilgPasswordProtected,
+                    IlgEdition = _ilgEdition,
+                    IlgAutoUpdate = _ilgAutoUpdate,
+                    LastIlgModifiedUtc = _lastIlgModifiedUtc,
+                    LastIlgEdition = _lastIlgEdition
                 };
 
                 Directory.CreateDirectory(AppDataDir);
@@ -4178,6 +4747,109 @@ namespace FT710Monitor
             dlg.Content = root;
             dlg.SourceInitialized += (_, _) => ApplyDarkTitleBar(dlg);
             dlg.ShowDialog();
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct DATA_BLOB
+        {
+            public int cbData;
+            public IntPtr pbData;
+        }
+
+        [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+        private static extern bool CryptProtectData(
+            ref DATA_BLOB pDataIn,
+            string? szDataDescr,
+            IntPtr pOptionalEntropy,
+            IntPtr pvReserved,
+            IntPtr pPromptStruct,
+            int dwFlags,
+            out DATA_BLOB pDataOut);
+
+        [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+        private static extern bool CryptUnprotectData(
+            ref DATA_BLOB pDataIn,
+            IntPtr ppszDataDescr,
+            IntPtr pOptionalEntropy,
+            IntPtr pvReserved,
+            IntPtr pPromptStruct,
+            int dwFlags,
+            out DATA_BLOB pDataOut);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr LocalFree(IntPtr hMem);
+
+        private const int CRYPTPROTECT_UI_FORBIDDEN = 0x1;
+
+        private static string ProtectSecret(string plainText)
+        {
+            if (string.IsNullOrEmpty(plainText)) return "";
+            byte[] plainBytes = Encoding.UTF8.GetBytes(plainText);
+            var inBlob = new DATA_BLOB { cbData = plainBytes.Length, pbData = Marshal.AllocHGlobal(plainBytes.Length) };
+            var outBlob = new DATA_BLOB();
+            try
+            {
+                Marshal.Copy(plainBytes, 0, inBlob.pbData, plainBytes.Length);
+                if (!CryptProtectData(ref inBlob, "710SWL-ILG", IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, CRYPTPROTECT_UI_FORBIDDEN, out outBlob))
+                    return "";
+
+                byte[] cipherBytes = new byte[outBlob.cbData];
+                Marshal.Copy(outBlob.pbData, cipherBytes, 0, outBlob.cbData);
+                return Convert.ToBase64String(cipherBytes);
+            }
+            catch
+            {
+                return "";
+            }
+            finally
+            {
+                if (inBlob.pbData != IntPtr.Zero)
+                {
+                    Marshal.Copy(new byte[plainBytes.Length], 0, inBlob.pbData, plainBytes.Length);
+                    Marshal.FreeHGlobal(inBlob.pbData);
+                }
+                if (outBlob.pbData != IntPtr.Zero)
+                    LocalFree(outBlob.pbData);
+            }
+        }
+
+        private static string UnprotectSecret(string protectedBase64)
+        {
+            if (string.IsNullOrWhiteSpace(protectedBase64)) return "";
+            byte[] cipherBytes;
+            try
+            {
+                cipherBytes = Convert.FromBase64String(protectedBase64);
+            }
+            catch
+            {
+                return "";
+            }
+
+            if (cipherBytes.Length == 0) return "";
+            var inBlob = new DATA_BLOB { cbData = cipherBytes.Length, pbData = Marshal.AllocHGlobal(cipherBytes.Length) };
+            var outBlob = new DATA_BLOB();
+            try
+            {
+                Marshal.Copy(cipherBytes, 0, inBlob.pbData, cipherBytes.Length);
+                if (!CryptUnprotectData(ref inBlob, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, CRYPTPROTECT_UI_FORBIDDEN, out outBlob))
+                    return "";
+
+                byte[] plainBytes = new byte[outBlob.cbData];
+                Marshal.Copy(outBlob.pbData, plainBytes, 0, outBlob.cbData);
+                return Encoding.UTF8.GetString(plainBytes);
+            }
+            catch
+            {
+                return "";
+            }
+            finally
+            {
+                if (inBlob.pbData != IntPtr.Zero)
+                    Marshal.FreeHGlobal(inBlob.pbData);
+                if (outBlob.pbData != IntPtr.Zero)
+                    LocalFree(outBlob.pbData);
+            }
         }
 
         [DllImport("dwmapi.dll", PreserveSig = true)]

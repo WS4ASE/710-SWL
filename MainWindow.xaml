@@ -730,7 +730,7 @@
                                     <TextBlock x:Name="IlgFilePathText" Text="ILGRadio file: None linked"
                                                Foreground="#A8A8A8" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
 
-                                    <Grid>
+                                    <Grid Margin="0,0,0,6">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="*"/>
@@ -739,8 +739,23 @@
                                                 ToolTip="Check eibispace.de for latest seasonal/weekly EiBi schedule update"
                                                 Style="{StaticResource FtSoftKeyButton}" Padding="8,6" FontSize="12" Margin="0,0,4,0"
                                                 Click="UpdateEibiBtn_Click"/>
+                                        <Button x:Name="UpdateIlgBtn" Grid.Column="1" Content="UPDATE ILG"
+                                                ToolTip="Download the latest ILGRadio database from ilgradio.com using your subscriber login"
+                                                Style="{StaticResource FtSoftKeyButton}" Padding="8,6" FontSize="12" Margin="4,0,0,0"
+                                                Click="UpdateIlgBtn_Click"/>
+                                    </Grid>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="IlgLoginBtn" Grid.Column="0" Content="ILG LOGIN..."
+                                                ToolTip="Configure your ILGRadio username, password (DPAPI encrypted), and database edition (A/B/N)"
+                                                Style="{StaticResource FtSoftKeyButton}" Padding="8,6" FontSize="12" Margin="0,0,4,0"
+                                                Click="IlgLoginBtn_Click"/>
                                         <Button x:Name="BrowseIlgBtn" Grid.Column="1" Content="LOAD ILG FILE..."
-                                                ToolTip="Browse for a user-supplied ILGRadio (.csv, .txt, or .dbf) schedule file"
+                                                ToolTip="Browse for a local ILGRadio (.csv, .txt, .dbf, or .zip) schedule file"
                                                 Style="{StaticResource FtSoftKeyButton}" Padding="8,6" FontSize="12" Margin="4,0,0,0"
                                                 Click="LoadFileBtn_Click"/>
                                     </Grid>

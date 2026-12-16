@@ -2,16 +2,17 @@
 
 All notable changes to **710 SWL** will be documented in this file.
 
-## [1.1.1] - 2026-12-15
-
-### Fixed
-- **ILGRadio Fixed-Width `.txt` Support:** Added dedicated parsers for official ILGRadio A/B/N fixed-width text files (`ilgadata.txt`, `ilgbdata.txt`, `ilgndata.txt`), WinRadio/Perseus HFCC `.txt`, and legacy/HRD space-aligned `.txt` schedules.
-- **ILGRadio `.dbf` Field-Name Parsing:** Truncate dBase 11-byte field names at the first NUL byte (`0x00`) so trailing uninitialized header bytes no longer prevent `FREQ` and other columns from matching, and added support for `STOP`, `GC`/`POSITION` coordinates, Visual FoxPro binary numeric fields, and EOF markers (`0x1A`).
-- **ILGRadio `.csv` Banner, Headerless & Locale Handling:** Skip leading date/copyright banners and `#####` separator lines when detecting delimiters and headers, support headerless ILGRadio A/B/N CSV exports, UTF-8/UTF-16 BOM encoding, European decimal commas (`5000,00`), Hz-to-kHz conversion (SDRConsole/ELAD), and `:`/`=` UTC time separators (`0600:1200`, `1400=1800`).
-- **ILGRadio Day Masks:** Correctly evaluate dot-masked day strings (e.g., `.23456.`, `1.....7`) instead of misclassifying them as EiBi month/day letter expressions.
+## [1.2.0] - 2026-12-15
 
 ### Added
-- **Direct `.zip` Archive Loading & Expanded Auto-Discovery:** `LOAD ILG FILE...` now accepts downloaded ILGRadio `.zip` archives directly (`ilgaacsv.zip`, `ilgaadbf.zip`, `ilgaatxt.zip`, etc.), and local folder auto-discovery now recognizes `ilgbdata.*`, `ilgndata.*`, `ilgcdata.csv`, `ilgsdata.*`, and `ilgtdata.*`.
+- **ILGRadio Automatic Download & Login:** Added **UPDATE ILG** and **ILG LOGIN...** buttons inside **SETTINGS ☰** so ILGRadio subscribers can automatically download the latest **Version A** (Complete SW + Utility), **Version B** (Broadcast/Weather/Volmet/Time), or **Version N** (Compact) database directly from `ilgradio.com`. Discovers seasonal download links automatically, uses `If-Modified-Since` caching, optionally checks for updates on startup, and stores passwords encrypted locally via Windows DPAPI (`CurrentUser` scope).
+- **Direct `.zip` Archive Loading & Expanded Auto-Discovery:** `LOAD ILG FILE...` now accepts downloaded ILGRadio `.zip` archives directly (`ilgaacsv.zip`, `ilgaatxt.zip`, `ilgaadbf.zip`, etc.), and local folder auto-discovery now recognizes `ilgbdata.*`, `ilgndata.*`, `ilgcdata.csv`, `ilgsdata.*`, and `ilgtdata.*`.
+
+### Fixed
+- **ILGRadio Fixed-Width `.txt` Support:** Added dedicated parsers for official 502-char ILGRadio A/B/N fixed-width text files (`ILGADATA.TXT`, `ilgbdata.txt`, `ilgndata.txt`), 125-char WinRadio/Perseus HFCC `.txt`, and legacy/HRD space-aligned `.txt` schedules.
+- **ILGRadio `.dbf` Field-Name Parsing:** Truncate dBase 11-byte field names at the first NUL byte (`0x00`) so trailing uninitialized header bytes no longer prevent `FREQ` and other columns from matching, and added support for `STOP`, `GC`/`POSITION` coordinates, Visual FoxPro binary numeric fields, and EOF markers (`0x1A`).
+- **ILGRadio `.csv` Header, GRAPHIC & Locale Handling:** Handle `ILGADATA.CSV`'s date-stamped Station column header (`##Dec.14th ...`), realign rows containing `;` symbols inside the 48-char `GRAPHIC` column, preserve mid-field/unbalanced quotes and weekend (`=`)/non-daily (`#`) `GRAPHIC` rows, support headerless ILGRadio CSVs, UTF-8/UTF-16 BOM encoding, European decimal commas (`5000,00`), Hz-to-kHz conversion, and `:`/`=` UTC separators (`0600:1200`, `1400=1800`).
+- **ILGRadio Day Masks:** Correctly evaluate dot-masked day strings (e.g., `.23456.`, `1.....7`) instead of misclassifying them as EiBi month/day letter expressions.
 
 ## [1.1.0] - 2026-12-15
 
