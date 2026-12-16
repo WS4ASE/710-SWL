@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.IO.Ports;
 using System.Linq;
 using System.Net;
@@ -291,7 +292,15 @@ namespace FT710Monitor
         private static string? FindLocalIlgFile()
         {
             string exeDir = AppContext.BaseDirectory;
-            string[] candidates = { "ilgadata.csv", "ilgadata.dbf", "ilgadata.txt" };
+            string[] candidates =
+            {
+                "ilgadata.csv", "ilgadata.dbf", "ilgadata.txt",
+                "ilgbdata.csv", "ilgbdata.dbf", "ilgbdata.txt",
+                "ilgndata.csv", "ilgndata.dbf", "ilgndata.txt",
+                "ilgcdata.csv",
+                "ilgsdata.dbf", "ilgsdata.txt",
+                "ilgtdata.dbf", "ilgtdata.txt"
+            };
             foreach (string name in candidates)
             {
                 string fullPath = Path.Combine(exeDir, name);
@@ -844,16 +853,81 @@ namespace FT710Monitor
         private static List<ScheduleEntry> LoadScheduleFromFilePath(string filePath)
         {
             string ext = Path.GetExtension(filePath).ToLowerInvariant();
+            if (ext == ".zip")
+                return LoadScheduleFromZipPath(filePath);
             if (ext == ".dbf")
                 return ParseDbfFile(filePath);
 
             using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            if (fs.Length >= 4)
+            {
+                byte[] magic = new byte[4];
+                int read = fs.Read(magic, 0, 4);
+                fs.Seek(0, SeekOrigin.Begin);
+                if (read >= 2 && magic[0] == (byte)'P' && magic[1] == (byte)'K')
+                    return LoadScheduleFromZipPath(filePath);
+            }
+
             return ParseScheduleStream(fs, filePath);
+        }
+
+        private static List<ScheduleEntry> LoadScheduleFromZipPath(string zipPath)
+        {
+            using var archive = ZipFile.OpenRead(zipPath);
+            var candidates = archive.Entries
+                .Where(e => !string.IsNullOrEmpty(e.Name))
+                .Where(e =>
+                {
+                    string ext = Path.GetExtension(e.Name).ToLowerInvariant();
+                    if (ext != ".csv" && ext != ".dbf" && ext != ".txt") return false;
+                    string lower = e.Name.ToLowerInvariant();
+                    return !lower.Contains("readme") && !lower.Contains("license") && !lower.Contains("help") && !lower.Contains("info");
+                })
+                .OrderByDescending(e => e.Name.Contains("ilg", StringComparison.OrdinalIgnoreCase))
+                .ThenBy(e => Path.GetExtension(e.Name).ToLowerInvariant() switch
+                {
+                    ".csv" => 0,
+                    ".dbf" => 1,
+                    ".txt" => 2,
+                    _ => 3
+                })
+                .ThenByDescending(e => e.Length)
+                .ToList();
+
+            foreach (var entry in candidates)
+            {
+                try
+                {
+                    using var entryStream = entry.Open();
+                    string ext = Path.GetExtension(entry.Name).ToLowerInvariant();
+                    List<ScheduleEntry> parsed;
+                    if (ext == ".dbf")
+                    {
+                        using var ms = new MemoryStream();
+                        entryStream.CopyTo(ms);
+                        ms.Position = 0;
+                        parsed = ParseDbfStream(ms);
+                    }
+                    else
+                    {
+                        parsed = ParseScheduleStream(entryStream, entry.Name);
+                    }
+
+                    if (parsed.Count > 0)
+                        return parsed;
+                }
+                catch
+                {
+                    // Try next candidate entry in archive
+                }
+            }
+
+            return new List<ScheduleEntry>();
         }
 
         private static List<ScheduleEntry> ParseScheduleStream(Stream stream, string sourceName)
         {
-            using var reader = new StreamReader(stream, Encoding.Latin1);
+            using var reader = new StreamReader(stream, Encoding.Latin1, detectEncodingFromByteOrderMarks: true);
             var lines = new List<string>();
             while (!reader.EndOfStream)
             {
@@ -865,15 +939,35 @@ namespace FT710Monitor
             if (lines.Count == 0)
                 return new List<ScheduleEntry>();
 
-            bool isEibiText = lines.Take(20).Any(l =>
+            bool isEibiText = lines.Take(25).Any(l =>
                 l.Contains("eibispace.de", StringComparison.OrdinalIgnoreCase) ||
                 l.StartsWith("Time(UTC) Days  ITU", StringComparison.OrdinalIgnoreCase) ||
                 l.StartsWith("kHz           Time(UTC)", StringComparison.OrdinalIgnoreCase));
 
             if (isEibiText)
-                return ParseEibiFixedWidthLines(lines);
+            {
+                var eibi = ParseEibiFixedWidthLines(lines);
+                if (eibi.Count > 0)
+                    return eibi;
+            }
 
-            return ParseDelimitedLines(lines, ';');
+            // 1. Delimited CSV / TSV / PSV (ILGRadio CSV, SDRConsole CSV, ELAD CSV, EiBi CSV)
+            var delimited = ParseDelimitedLines(lines, ';');
+            if (delimited.Count > 0)
+                return delimited;
+
+            // 2. ILGRadio current A/B/N fixed-width text (502-char columns, no delimiters)
+            var ilgFixed = ParseIlgFixedWidthLines(lines);
+            if (ilgFixed.Count > 0)
+                return ilgFixed;
+
+            // 3. ILGRadio / WinRadio HFCC fixed-width text (125-char columns)
+            var hfcc = ParseHfccFixedWidthLines(lines);
+            if (hfcc.Count > 0)
+                return hfcc;
+
+            // 4. Generic fixed-width / space-aligned ILGRadio legacy or HRD text schedules
+            return ParseGenericFixedWidthLines(lines);
         }
 
         private static List<ScheduleEntry> ParseEibiFixedWidthLines(List<string> lines)
@@ -2448,8 +2542,8 @@ namespace FT710Monitor
         {
             var dlg = new OpenFileDialog
             {
-                Filter = "ILGRadio / Schedule Files (*.csv;*.txt;*.dbf)|*.csv;*.txt;*.dbf|All Files (*.*)|*.*",
-                Title = "Select ILGRadio (.csv, .txt, or .dbf) Schedule File"
+                Filter = "ILGRadio / Schedule Files (*.csv;*.txt;*.dbf;*.zip)|*.csv;*.txt;*.dbf;*.zip|All Files (*.*)|*.*",
+                Title = "Select ILGRadio (.csv, .txt, .dbf, or .zip) Schedule File"
             };
 
             if (dlg.ShowDialog() != true) return false;
@@ -2460,7 +2554,7 @@ namespace FT710Monitor
                 if (parsed.Count == 0)
                 {
                     MessageBox.Show(
-                        "No schedule entries were found in the selected file.\n\nMake sure it is a valid ILGRadio (.csv, .txt, or .dbf) or EiBi schedule file.",
+                        $"No schedule entries were found in \"{Path.GetFileName(dlg.FileName)}\".\n\nMake sure it is a valid ILGRadio (.csv, .txt, .dbf, or .zip) or EiBi schedule file.",
                         "Empty Schedule File",
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
@@ -2624,10 +2718,14 @@ namespace FT710Monitor
                     _ => '1'
                 };
 
+            if (trimmed.All(c => c == '.' || c == '-' || c == ' '))
+                return true;
+
             if (trimmed.Contains('.'))
             {
                 string afterDot = trimmed.Split('.').Last();
-                return MatchesEibiLetterDays(afterDot, utcDay);
+                if (afterDot.Any(char.IsLetter))
+                    return MatchesEibiLetterDays(afterDot, utcDay);
             }
 
             if (trimmed.Any(char.IsDigit))
@@ -2701,7 +2799,7 @@ namespace FT710Monitor
             decimalDeg = 0;
             if (string.IsNullOrWhiteSpace(raw)) return false;
 
-            string s = raw.Trim().ToUpperInvariant();
+            string s = raw.Trim().ToUpperInvariant().Replace(',', '.');
             int sign = 1;
 
             if (s.Contains('W') || s.Contains('S') || s.StartsWith('-'))
@@ -2744,48 +2842,287 @@ namespace FT710Monitor
             return false;
         }
 
+        private static bool TryParseIlgGcOrPosition(string raw, out double lat, out double lon)
+        {
+            lat = 0;
+            lon = 0;
+            if (string.IsNullOrWhiteSpace(raw)) return false;
+
+            string trimmed = raw.Trim();
+
+            // 1. GC format: "40.6800000, -105.0400000" or "40.6800000 -105.0400000"
+            var gcMatch = Regex.Match(trimmed, @"^\s*([+-]?\d{1,2}\.\d+)\s*[,;\s]\s*([+-]?\d{1,3}\.\d+)\s*$");
+            if (gcMatch.Success &&
+                double.TryParse(gcMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double gcLat) &&
+                double.TryParse(gcMatch.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double gcLon) &&
+                Math.Abs(gcLat) <= 90.0 && Math.Abs(gcLon) <= 180.0)
+            {
+                lat = gcLat;
+                lon = gcLon;
+                return true;
+            }
+
+            // 2. POSITION DMS format: e.g. "40°40'48\"N 105°02'24\"W" or "40N4048 105W0224" or "40 40 48N 105 02 24W"
+            var dmsMatches = Regex.Matches(trimmed.ToUpperInvariant(), @"(\d{1,3})\D+(\d{1,2})(?:\D+(\d{1,2}))?\s*([NSEW])");
+            if (dmsMatches.Count >= 2)
+            {
+                double? parsedLat = null;
+                double? parsedLon = null;
+                foreach (Match m in dmsMatches)
+                {
+                    int d = int.Parse(m.Groups[1].Value);
+                    int min = int.Parse(m.Groups[2].Value);
+                    int sec = m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : 0;
+                    char hemi = m.Groups[4].Value[0];
+                    double val = d + min / 60.0 + sec / 3600.0;
+                    if (hemi == 'S' || hemi == 'W') val = -val;
+                    if ((hemi == 'N' || hemi == 'S') && Math.Abs(val) <= 90.0) parsedLat = val;
+                    else if ((hemi == 'E' || hemi == 'W') && Math.Abs(val) <= 180.0) parsedLon = val;
+                }
+                if (parsedLat.HasValue && parsedLon.HasValue)
+                {
+                    lat = parsedLat.Value;
+                    lon = parsedLon.Value;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsIlgIgnoredLine(string line)
+        {
+            if (string.IsNullOrWhiteSpace(line)) return true;
+            if (line.Contains("Copyright by ILG", StringComparison.OrdinalIgnoreCase)) return true;
+            if (line.Contains("######")) return true;
+            if (line.Contains("======")) return true;
+            return false;
+        }
+
+        private static bool TryParseFrequencyKhz(string raw, bool allowCommaDecimal, bool headerIsHz, bool headerIsMhz, out double freqKhz)
+        {
+            freqKhz = 0;
+            if (string.IsNullOrWhiteSpace(raw)) return false;
+
+            string s = raw.Trim().Trim('"').Trim();
+            if (s.Length == 0) return false;
+
+            bool explicitHz = headerIsHz;
+            bool explicitMhz = headerIsMhz;
+
+            if (s.EndsWith("kHz", StringComparison.OrdinalIgnoreCase))
+                s = s.Substring(0, s.Length - 3).Trim();
+            else if (s.EndsWith("MHz", StringComparison.OrdinalIgnoreCase))
+            {
+                s = s.Substring(0, s.Length - 3).Trim();
+                explicitMhz = true;
+            }
+            else if (s.EndsWith("Hz", StringComparison.OrdinalIgnoreCase))
+            {
+                s = s.Substring(0, s.Length - 2).Trim();
+                explicitHz = true;
+            }
+
+            // Strip inner spaces (e.g., "11 650.00")
+            s = s.Replace(" ", "");
+            if (s.Length == 0) return false;
+
+            // Handle European decimal comma (e.g., "5000,0" or "11650,00") vs thousands comma ("10,000")
+            if (s.Contains(',') && !s.Contains('.'))
+            {
+                var parts = s.Split(',');
+                if (allowCommaDecimal && parts.Length == 2 && parts[0].All(char.IsDigit) && parts[1].All(char.IsDigit))
+                {
+                    if (parts[1].Length <= 2)
+                    {
+                        s = $"{parts[0]}.{parts[1]}";
+                    }
+                    else if (parts[1].Length == 3 && !explicitMhz && int.TryParse(parts[0], out int whole) && whole <= 30)
+                    {
+                        // e.g. "10,000" -> 10000 kHz
+                        s = parts[0] + parts[1];
+                    }
+                    else
+                    {
+                        s = $"{parts[0]}.{parts[1]}";
+                    }
+                }
+                else
+                {
+                    s = s.Replace(",", "");
+                }
+            }
+
+            if (!double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double val))
+                return false;
+
+            if (!double.IsFinite(val) || val <= 0)
+                return false;
+
+            if (explicitHz)
+                val /= 1000.0;
+            else if (explicitMhz)
+                val *= 1000.0;
+            else if (val >= 100000.0 && val <= 300000000.0)
+                // Values >= 100,000 with no unit are in Hz (e.g. SDRConsole/ELAD 10000000 Hz = 10000 kHz)
+                val /= 1000.0;
+
+            if (val <= 0 || val > 100000.0)
+                return false;
+
+            freqKhz = val;
+            return true;
+        }
+
+        private static bool LooksLikeTimeWindow(string s)
+        {
+            if (string.IsNullOrWhiteSpace(s)) return false;
+            return Regex.IsMatch(s.Trim(), @"^\d{2}:?\d{2}\s*[-:=–—]\s*\d{2}:?\d{2}$");
+        }
+
+        private static string NormalizeHeaderKey(string raw)
+        {
+            string cleaned = raw.Trim().TrimStart('\uFEFF').Trim('"').Trim().ToUpperInvariant();
+            return Regex.Replace(cleaned, @"\s+", " ");
+        }
+
+        private static bool IsRecognizedHeaderRow(string[] cols)
+        {
+            if (cols.Length < 3) return false;
+            int matches = 0;
+            foreach (string c in cols)
+            {
+                string key = NormalizeHeaderKey(c);
+                string compact = Regex.Replace(key, @"[^A-Z0-9]", "");
+                if (compact is "FREQ" or "FREQKHZ" or "FREQUENCY" or "FREQUENCYKHZ" or "FREQUENCYHZ" or "FREQHZ" or "FREQMHZ" or "KHZ" or "QRG" or "FRQ" or "HZ" or
+                    "STATION" or "STATIONNAME" or "BROADCASTER" or "NAME" or "CALL" or "STN" or "CALLSIGNNETWORKIDENTIFICATION" or
+                    "UTC" or "TIME" or "TIMESUTC" or "TIMEUTC" or "HOURS" or "START" or "STOP" or "END" or "TIMEON" or "TIMEOFF" or
+                    "DAYS" or "DAY" or "1SUN" or "LANGUAGE" or "LANG" or "LNG" or "TARGET" or "LOCATION" or "SITE" or "COUNTRY" or
+                    "POWER" or "POWERKW" or "AZI" or "AZIMUTH" or "REMARKS" or "NOTES" or "MOD" or "MODE")
+                {
+                    matches++;
+                }
+            }
+            return matches >= 2;
+        }
+
+        private static char DetectDelimiter(List<string> lines, char primaryDelimiter)
+        {
+            char[] candidates = { ';', '\t', ',', '|' };
+            char bestDelim = primaryDelimiter;
+            int bestScore = 0;
+
+            var sample = lines.Where(l => !IsIlgIgnoredLine(l)).Take(40).ToList();
+            if (sample.Count == 0) return '\0';
+
+            foreach (char d in candidates)
+            {
+                var counts = sample
+                    .Select(l => SplitDelimitedLine(l, d).Length)
+                    .Where(c => c >= 3)
+                    .ToList();
+
+                if (counts.Count == 0) continue;
+
+                // Favor delimiters that appear on many lines with consistent column count >= 3
+                int modeCount = counts.GroupBy(c => c).OrderByDescending(g => g.Count()).First().Count();
+                int avgCols = (int)counts.Average();
+                int score = modeCount * 100 + Math.Min(avgCols, 70);
+                if (d == ';') score += 5; // slight tie-break preference for standard ILG/EiBi semicolon
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestDelim = d;
+                }
+            }
+
+            return bestScore > 0 ? bestDelim : '\0';
+        }
+
         private static List<ScheduleEntry> ParseDelimitedLines(List<string> rawLines, char primaryDelimiter)
         {
             var list = new List<ScheduleEntry>();
-            var lines = rawLines.Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
+            var lines = rawLines
+                .Select(l => l.TrimStart('\uFEFF'))
+                .Where(l => !string.IsNullOrWhiteSpace(l))
+                .ToList();
             if (lines.Count == 0) return list;
 
-            string headerLine = lines[0].TrimStart('\uFEFF');
-            lines[0] = headerLine;
+            char delim = DetectDelimiter(lines, primaryDelimiter);
+            if (delim == '\0') return list;
 
-            int semiCount = headerLine.Count(c => c == ';');
-            int tabCount = headerLine.Count(c => c == '\t');
-            int commaCount = headerLine.Count(c => c == ',');
+            bool allowCommaDecimal = delim != ',';
 
-            char delim = primaryDelimiter;
-            if (semiCount >= tabCount && semiCount >= commaCount && semiCount > 0)
-                delim = ';';
-            else if (tabCount >= semiCount && tabCount >= commaCount && tabCount > 0)
-                delim = '\t';
-            else if (commaCount > 0)
-                delim = ',';
-
-            var firstCols = SplitDelimitedLine(headerLine, delim);
-
-            bool hasHeader = !double.TryParse(
-                firstCols[0].Trim(),
-                NumberStyles.Any,
-                CultureInfo.InvariantCulture,
-                out _);
-
+            // Scan up to the first 15 non-ignored lines for a real header row (skipping copyright/date banners)
+            int headerIdx = -1;
             Dictionary<string, int> colMap = new(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, int> compactColMap = new(StringComparer.OrdinalIgnoreCase);
 
-            int startRow = 0;
+            int inspected = 0;
+            for (int i = 0; i < lines.Count && inspected < 15; i++)
+            {
+                if (IsIlgIgnoredLine(lines[i])) continue;
+                inspected++;
+
+                var cols = SplitDelimitedLine(lines[i], delim);
+                if (IsRecognizedHeaderRow(cols))
+                {
+                    headerIdx = i;
+                    for (int c = 0; c < cols.Length; c++)
+                    {
+                        string key = NormalizeHeaderKey(cols[c]);
+                        if (!string.IsNullOrEmpty(key) && !colMap.ContainsKey(key))
+                            colMap[key] = c;
+
+                        string compact = Regex.Replace(key, @"[^A-Z0-9]", "");
+                        if (!string.IsNullOrEmpty(compact) && !compactColMap.ContainsKey(compact))
+                            compactColMap[compact] = c;
+                    }
+                    break;
+                }
+            }
+
+            bool hasHeader = headerIdx >= 0;
+            int startRow = hasHeader ? headerIdx + 1 : 0;
+
+            bool freqHeaderIsHz = false;
+            bool freqHeaderIsMhz = false;
             if (hasHeader)
             {
-                for (int c = 0; c < firstCols.Length; c++)
-                    colMap[firstCols[c].Trim().TrimStart('\uFEFF').ToUpperInvariant()] = c;
-                startRow = 1;
+                string matchedFreqHeader = FindMatchingHeaderKey(colMap, compactColMap,
+                    "FREQKHZ", "FREQUENCYKHZ", "FREQ", "FREQUENCY", "KHZ", "QRG", "FRQ",
+                    "FREQHZ", "FREQUENCYHZ", "HZ", "FREQMHZ", "FREQUENCYMHZ", "MHZ");
+                if (matchedFreqHeader is "FREQHZ" or "FREQUENCYHZ" or "HZ")
+                    freqHeaderIsHz = true;
+                else if (matchedFreqHeader is "FREQMHZ" or "FREQUENCYMHZ" or "MHZ")
+                    freqHeaderIsMhz = true;
+            }
+
+            // If headerless, inspect first numeric data rows to detect ILGRadio vs EiBi positional layout
+            bool headerlessIsIlg = false;
+            if (!hasHeader)
+            {
+                int ilgVotes = 0;
+                int eibiVotes = 0;
+                foreach (string line in lines.Take(60))
+                {
+                    if (IsIlgIgnoredLine(line)) continue;
+                    var cols = SplitDelimitedLine(line, delim);
+                    if (cols.Length < 3) continue;
+                    if (!TryParseFrequencyKhz(cols[0], allowCommaDecimal, false, false, out _)) continue;
+
+                    if (LooksLikeTimeWindow(cols[1]))
+                        eibiVotes++;
+                    else if (cols.Length >= 10 || LooksLikeTimeWindow(cols[2]))
+                        ilgVotes++;
+                }
+                headerlessIsIlg = ilgVotes >= eibiVotes;
             }
 
             for (int r = startRow; r < lines.Count; r++)
             {
-                if (lines[r].Contains("Copyright by ILGRadio", StringComparison.OrdinalIgnoreCase) || lines[r].Contains("######"))
+                if (IsIlgIgnoredLine(lines[r]))
                     continue;
 
                 var cols = SplitDelimitedLine(lines[r], delim);
@@ -2793,41 +3130,130 @@ namespace FT710Monitor
 
                 if (hasHeader)
                 {
-                    string freqStr = GetColByName(cols, colMap, "FREQKHZ", "FREQUENCY", "FREQ", "KHZ", "QRG");
-                    if (!double.TryParse(freqStr, NumberStyles.Any, CultureInfo.InvariantCulture, out double freq))
+                    string freqStr = GetColByName(cols, colMap, compactColMap,
+                        "FREQKHZ", "FREQUENCYKHZ", "FREQUENCY", "FREQ", "KHZ", "QRG", "FRQ",
+                        "FREQHZ", "FREQUENCYHZ", "HZ", "FREQMHZ", "FREQUENCYMHZ", "MHZ", "CFFREQ");
+                    if (!TryParseFrequencyKhz(freqStr, allowCommaDecimal, freqHeaderIsHz, freqHeaderIsMhz, out double freq))
                         continue;
 
-                    string timeStr = GetColByName(cols, colMap, "TIMES:UTC", "TIME", "UTC", "HOURS", "TIMEUTC");
+                    string timeStr = GetColByName(cols, colMap, compactColMap, "TIMES:UTC", "TIMESUTC", "TIME(UTC)", "TIMEUTC", "UTC", "TIME", "HOURS");
                     if (string.IsNullOrEmpty(timeStr))
                     {
-                        string start = GetColByName(cols, colMap, "START", "TIMEON", "FROM");
-                        string end = GetColByName(cols, colMap, "END", "TIMEOFF", "TO");
+                        string start = GetColByName(cols, colMap, compactColMap, "START", "TIMEON", "FROM", "STARTTIME");
+                        string end = GetColByName(cols, colMap, compactColMap, "STOP", "END", "TIMEOFF", "TO", "STOPTIME", "ENDTIME");
                         if (!string.IsNullOrEmpty(start) && !string.IsNullOrEmpty(end))
                             timeStr = $"{start}-{end}";
                     }
 
-                    string station = GetColByName(cols, colMap, "CALL SIGN - NETWORK IDENTIFICATION", "STATION", "BROADCASTER", "NAME", "CALL");
-                    if (string.IsNullOrEmpty(station))
-                        station = GetColByName(cols, colMap, "STN");
+                    string station = GetColByName(cols, colMap, compactColMap,
+                        "CALL SIGN - NETWORK IDENTIFICATION", "STATION", "STATIONNAME", "BROADCASTER", "NAME", "CALL", "STN", "BRC");
+                    if (station.Contains("#####")) continue;
 
-                    string site = GetColByName(cols, colMap, "LOCATION OF TRANSMITTER", "SITE", "LOCATION", "QTH");
-                    string country = GetColByName(cols, colMap, "COUNTRY OF TRANSM.", "COUNTRY", "ITU");
+                    string site = GetColByName(cols, colMap, compactColMap, "LOCATION OF TRANSMITTER", "LOCATION", "SITE", "QTH", "LOC");
+                    string country = GetColByName(cols, colMap, compactColMap, "COUNTRY OF TRANSM.", "COUNTRY", "ADM", "ITU");
                     string fullSite = (!string.IsNullOrEmpty(site) && !string.IsNullOrEmpty(country) && !site.Equals(country, StringComparison.OrdinalIgnoreCase))
                         ? $"{site} ({country})"
                         : (!string.IsNullOrEmpty(site) ? site : country);
 
-                    string longi = GetColByName(cols, colMap, "LONGI", "LON", "LONGITUDE");
-                    string lati = GetColByName(cols, colMap, "LATI", "LAT", "LATITUDE");
+                    string longi = GetColByName(cols, colMap, compactColMap, "LONGI", "LON", "LONGITUDE");
+                    string lati = GetColByName(cols, colMap, compactColMap, "LATI", "LAT", "LATITUDE");
                     double? tLat = TryParseIlgCoord(lati, isLongitude: false, out double parsedLat) ? parsedLat : null;
                     double? tLon = TryParseIlgCoord(longi, isLongitude: true, out double parsedLon) ? parsedLon : null;
+                    if (!tLat.HasValue || !tLon.HasValue)
+                    {
+                        string gc = GetColByName(cols, colMap, compactColMap, "GC", "POSITION", "COORDS");
+                        if (TryParseIlgGcOrPosition(gc, out double gcLat, out double gcLon))
+                        {
+                            tLat = gcLat;
+                            tLon = gcLon;
+                        }
+                    }
 
-                    string remark1 = GetColByName(cols, colMap, "REMARKS/COMMENT", "REMARKS", "COMMENT");
-                    string remark2 = GetColByName(cols, colMap, "NOTES - FURTHER INFO", "NOTES", "INFO");
+                    string remark1 = GetColByName(cols, colMap, compactColMap, "REMARKS/COMMENT", "REMARKS", "COMMENT");
+                    string remark2 = GetColByName(cols, colMap, compactColMap, "NOTES - FURTHER INFO", "NOTES", "INFO", "MODTYPE", "MOD");
                     string combinedRemarks = (!string.IsNullOrEmpty(remark1) && !string.IsNullOrEmpty(remark2) && !remark1.Equals(remark2, StringComparison.OrdinalIgnoreCase))
                         ? $"{remark1}  |  {remark2}"
                         : (!string.IsNullOrEmpty(remark1) ? remark1 : remark2);
 
-                    string ciraf = GetColByName(cols, colMap, "CIRAFZONES - RECEPTION ZONES", "CIRAFZONES", "CIRAF");
+                    string ciraf = GetColByName(cols, colMap, compactColMap, "CIRAFZONES - RECEPTION ZONES", "CIRAFZONES", "CIRAF");
+
+                    var (startMin, endMin) = ParseTimeRange(timeStr);
+                    list.Add(new ScheduleEntry
+                    {
+                        FrequencyKhz = freq,
+                        TimeWindow = string.IsNullOrEmpty(timeStr) ? "0000-2400" : timeStr,
+                        StartMinutesUtc = startMin,
+                        EndMinutesUtc = endMin,
+                        Days = GetColByName(cols, colMap, compactColMap, "1=SUN", "DAYS", "DAY"),
+                        IsEibiFormat = false,
+                        StationName = station,
+                        Language = GetColByName(cols, colMap, compactColMap, "LANGUAGE", "LANG", "LNG"),
+                        PowerKw = GetColByName(cols, colMap, compactColMap, "POWERKW", "POWER", "KW", "PWR"),
+                        Azimuth = GetColByName(cols, colMap, compactColMap, "AZI", "AZIMUTH", "BEARING"),
+                        TargetLat = tLat,
+                        TargetLon = tLon,
+                        TargetArea = GetColByName(cols, colMap, compactColMap, "TARGET", "AREA", "ITU", "ADM"),
+                        TransmitterSite = fullSite,
+                        CirafZones = ciraf,
+                        Remarks = combinedRemarks
+                    });
+                }
+                else if (headerlessIsIlg)
+                {
+                    // Official ILGRadio A/B/N positional CSV (no header row):
+                    // 0:FREQ, 1:STATION, 2:UTC, 3:DAYS, 4:LANGUAGE, 5:GRAPHIC, 6:TARGET, 7:LOCATION,
+                    // 9:POWER, 10:AZI, 12:REMARKS, 24:CIRAFZONES, 28:COUNTRY, 30:LONGI, 31:LATI,
+                    // 32:POSITION, 33:NOTES, 36:CALL, 40:START, 41:STOP, 66:GC
+                    if (!TryParseFrequencyKhz(cols[0], allowCommaDecimal, false, false, out double freq))
+                        continue;
+
+                    string station = cols.Length > 1 ? cols[1].Trim() : "";
+                    if (station.Contains("#####")) continue;
+                    if (string.IsNullOrEmpty(station) && cols.Length > 36)
+                        station = cols[36].Trim();
+
+                    string timeStr = cols.Length > 2 ? cols[2].Trim() : "";
+                    if (string.IsNullOrEmpty(timeStr) && cols.Length > 41)
+                    {
+                        string st = cols[40].Trim();
+                        string sp = cols[41].Trim();
+                        if (!string.IsNullOrEmpty(st) && !string.IsNullOrEmpty(sp))
+                            timeStr = $"{st}-{sp}";
+                    }
+                    if (string.IsNullOrEmpty(timeStr)) timeStr = "0000-2400";
+
+                    string days = cols.Length > 3 ? cols[3].Trim() : "";
+                    string lang = cols.Length > 4 ? cols[4].Trim() : "";
+                    string target = cols.Length > 6 ? cols[6].Trim() : "";
+                    string site = cols.Length > 7 ? cols[7].Trim() : "";
+                    string power = cols.Length > 9 ? cols[9].Trim() : "";
+                    string azi = cols.Length > 10 ? cols[10].Trim() : "";
+                    string remark1 = cols.Length > 12 ? cols[12].Trim() : "";
+                    string ciraf = cols.Length > 24 ? cols[24].Trim() : "";
+                    string country = cols.Length > 28 ? cols[28].Trim() : "";
+                    string longi = cols.Length > 30 ? cols[30].Trim() : "";
+                    string lati = cols.Length > 31 ? cols[31].Trim() : "";
+                    string position = cols.Length > 32 ? cols[32].Trim() : "";
+                    string remark2 = cols.Length > 33 ? cols[33].Trim() : "";
+                    string gc = cols.Length > 66 ? cols[66].Trim() : "";
+
+                    string fullSite = (!string.IsNullOrEmpty(site) && !string.IsNullOrEmpty(country) && !site.Equals(country, StringComparison.OrdinalIgnoreCase))
+                        ? $"{site} ({country})"
+                        : (!string.IsNullOrEmpty(site) ? site : country);
+
+                    double? tLat = TryParseIlgCoord(lati, isLongitude: false, out double parsedLat) ? parsedLat : null;
+                    double? tLon = TryParseIlgCoord(longi, isLongitude: true, out double parsedLon) ? parsedLon : null;
+                    if ((!tLat.HasValue || !tLon.HasValue) &&
+                        (TryParseIlgGcOrPosition(gc, out double gcLat, out double gcLon) ||
+                         TryParseIlgGcOrPosition(position, out gcLat, out gcLon)))
+                    {
+                        tLat = gcLat;
+                        tLon = gcLon;
+                    }
+
+                    string combinedRemarks = (!string.IsNullOrEmpty(remark1) && !string.IsNullOrEmpty(remark2) && !remark1.Equals(remark2, StringComparison.OrdinalIgnoreCase))
+                        ? $"{remark1}  |  {remark2}"
+                        : (!string.IsNullOrEmpty(remark1) ? remark1 : remark2);
 
                     var (startMin, endMin) = ParseTimeRange(timeStr);
                     list.Add(new ScheduleEntry
@@ -2836,15 +3262,15 @@ namespace FT710Monitor
                         TimeWindow = timeStr,
                         StartMinutesUtc = startMin,
                         EndMinutesUtc = endMin,
-                        Days = GetColByName(cols, colMap, "1=SUN", "DAYS", "DAY"),
+                        Days = days,
                         IsEibiFormat = false,
                         StationName = station,
-                        Language = GetColByName(cols, colMap, "LANGUAGE", "LANG", "LNG"),
-                        PowerKw = GetColByName(cols, colMap, "POWERKW", "POWER", "KW", "PWR"),
-                        Azimuth = GetColByName(cols, colMap, "AZI", "AZIMUTH", "BEARING"),
+                        Language = lang,
+                        PowerKw = power,
+                        Azimuth = azi,
                         TargetLat = tLat,
                         TargetLon = tLon,
-                        TargetArea = GetColByName(cols, colMap, "TARGET", "AREA", "ITU"),
+                        TargetArea = target,
                         TransmitterSite = fullSite,
                         CirafZones = ciraf,
                         Remarks = combinedRemarks
@@ -2852,7 +3278,7 @@ namespace FT710Monitor
                 }
                 else
                 {
-                    if (double.TryParse(cols[0].Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double freq))
+                    if (TryParseFrequencyKhz(cols[0], allowCommaDecimal, false, false, out double freq))
                     {
                         string timeStr = cols.Length > 1 ? cols[1].Trim() : "0000-2400";
                         var (startMin, endMin) = ParseTimeRange(timeStr);
@@ -2876,11 +3302,280 @@ namespace FT710Monitor
             return list;
         }
 
-        private static string GetColByName(string[] cols, Dictionary<string, int> map, params string[] names)
+        // Official ILGRadio A/B/N fixed-width text format (67 fields, 502 characters per record, no column delimiters)
+        private static List<ScheduleEntry> ParseIlgFixedWidthLines(List<string> rawLines)
+        {
+            var list = new List<ScheduleEntry>();
+            int confirmedIlgShape = 0;
+
+            foreach (string rawLine in rawLines)
+            {
+                if (IsIlgIgnoredLine(rawLine)) continue;
+                if (rawLine.Length < 47) continue;
+
+                string freqStr = SafeSlice(rawLine, 0, 8);
+                if (!TryParseFrequencyKhz(freqStr, allowCommaDecimal: true, headerIsHz: false, headerIsMhz: false, out double freq))
+                    continue;
+
+                string station = SafeSlice(rawLine, 8, 30);
+                string utc = SafeSlice(rawLine, 38, 9);
+                string startFld = rawLine.Length >= 425 ? SafeSlice(rawLine, 420, 5) : "";
+                string stopFld = rawLine.Length >= 430 ? SafeSlice(rawLine, 425, 5) : "";
+
+                bool hasValidUtc = LooksLikeTimeWindow(utc);
+                if (!hasValidUtc && !string.IsNullOrEmpty(startFld) && !string.IsNullOrEmpty(stopFld))
+                {
+                    utc = $"{startFld}-{stopFld}";
+                    hasValidUtc = LooksLikeTimeWindow(utc);
+                }
+
+                if (hasValidUtc)
+                    confirmedIlgShape++;
+
+                // Require either a valid UTC time window at offset 38 or full-length A/B record with station text
+                if (!hasValidUtc && (rawLine.Length < 120 || string.IsNullOrWhiteSpace(station)))
+                    continue;
+
+                if (station.Contains("#####")) continue;
+
+                string days = SafeSlice(rawLine, 47, 7);
+                string lang = SafeSlice(rawLine, 54, 20);
+                string target = SafeSlice(rawLine, 122, 8);
+                string location = SafeSlice(rawLine, 130, 26);
+                string power = SafeSlice(rawLine, 159, 8);
+                string azi = SafeSlice(rawLine, 167, 3);
+                string remark1 = SafeSlice(rawLine, 180, 16);
+                string mod = SafeSlice(rawLine, 196, 3);
+                string ciraf = SafeSlice(rawLine, 223, 30);
+                string stnShort = SafeSlice(rawLine, 253, 5);
+                string adm = SafeSlice(rawLine, 261, 3);
+                string country = SafeSlice(rawLine, 264, 18);
+                string longi = SafeSlice(rawLine, 284, 6);
+                string lati = SafeSlice(rawLine, 290, 5);
+                string position = SafeSlice(rawLine, 295, 20);
+                string remark2 = SafeSlice(rawLine, 315, 30);
+                string call = SafeSlice(rawLine, 350, 50);
+                string gc = SafeSlice(rawLine, 478, 24);
+
+                if (string.IsNullOrEmpty(station))
+                    station = !string.IsNullOrEmpty(call) ? call : stnShort;
+
+                string siteCountry = !string.IsNullOrEmpty(country) ? country : adm;
+                string fullSite = (!string.IsNullOrEmpty(location) && !string.IsNullOrEmpty(siteCountry) && !location.Equals(siteCountry, StringComparison.OrdinalIgnoreCase))
+                    ? $"{location} ({siteCountry})"
+                    : (!string.IsNullOrEmpty(location) ? location : siteCountry);
+
+                double? tLat = TryParseIlgCoord(lati, isLongitude: false, out double parsedLat) ? parsedLat : null;
+                double? tLon = TryParseIlgCoord(longi, isLongitude: true, out double parsedLon) ? parsedLon : null;
+                if ((!tLat.HasValue || !tLon.HasValue) &&
+                    (TryParseIlgGcOrPosition(gc, out double gcLat, out double gcLon) ||
+                     TryParseIlgGcOrPosition(position, out gcLat, out gcLon)))
+                {
+                    tLat = gcLat;
+                    tLon = gcLon;
+                }
+
+                string combinedRemarks = (!string.IsNullOrEmpty(remark1) && !string.IsNullOrEmpty(remark2) && !remark1.Equals(remark2, StringComparison.OrdinalIgnoreCase))
+                    ? $"{remark1}  |  {remark2}"
+                    : (!string.IsNullOrEmpty(remark1) ? remark1 : remark2);
+                if (!string.IsNullOrEmpty(mod) && string.IsNullOrEmpty(combinedRemarks))
+                    combinedRemarks = mod;
+
+                string timeStr = string.IsNullOrEmpty(utc) ? "0000-2400" : utc;
+                var (startMin, endMin) = ParseTimeRange(timeStr);
+
+                list.Add(new ScheduleEntry
+                {
+                    FrequencyKhz = freq,
+                    TimeWindow = timeStr,
+                    StartMinutesUtc = startMin,
+                    EndMinutesUtc = endMin,
+                    Days = days,
+                    IsEibiFormat = false,
+                    StationName = station,
+                    Language = lang,
+                    PowerKw = power,
+                    Azimuth = azi,
+                    TargetLat = tLat,
+                    TargetLon = tLon,
+                    TargetArea = target,
+                    TransmitterSite = fullSite,
+                    CirafZones = ciraf,
+                    Remarks = combinedRemarks
+                });
+            }
+
+            return confirmedIlgShape > 0 ? list : new List<ScheduleEntry>();
+        }
+
+        // Official ILGRadio / WinRadio / Perseus HFCC fixed-width text format (125 chars per record)
+        private static List<ScheduleEntry> ParseHfccFixedWidthLines(List<string> rawLines)
+        {
+            var list = new List<ScheduleEntry>();
+            foreach (string rawLine in rawLines)
+            {
+                if (IsIlgIgnoredLine(rawLine)) continue;
+                if (rawLine.Length < 80) continue;
+
+                string freqStr = SafeSlice(rawLine, 0, 5);
+                string startStr = SafeSlice(rawLine, 6, 4);
+                string stopStr = SafeSlice(rawLine, 11, 4);
+
+                if (startStr.Length != 4 || stopStr.Length != 4 || !startStr.All(char.IsDigit) || !stopStr.All(char.IsDigit))
+                    continue;
+                if (!TryParseFrequencyKhz(freqStr, allowCommaDecimal: true, headerIsHz: false, headerIsMhz: false, out double freq))
+                    continue;
+
+                string ciraf = SafeSlice(rawLine, 16, 30);
+                string loc = SafeSlice(rawLine, 47, 3);
+                string power = SafeSlice(rawLine, 51, 4);
+                string azi = SafeSlice(rawLine, 56, 7);
+                string days = SafeSlice(rawLine, 72, 7);
+                string mode = SafeSlice(rawLine, 94, 1);
+                string lang = SafeSlice(rawLine, 102, 10);
+                string itu = SafeSlice(rawLine, 113, 3);
+                string brc = SafeSlice(rawLine, 117, 3);
+
+                string timeStr = $"{startStr}-{stopStr}";
+                var (startMin, endMin) = ParseTimeRange(timeStr);
+
+                string station = !string.IsNullOrEmpty(brc) ? brc : (!string.IsNullOrEmpty(itu) ? itu : "HFCC Station");
+                string fullSite = (!string.IsNullOrEmpty(loc) && !string.IsNullOrEmpty(itu)) ? $"{loc} ({itu})" : (!string.IsNullOrEmpty(loc) ? loc : itu);
+
+                list.Add(new ScheduleEntry
+                {
+                    FrequencyKhz = freq,
+                    TimeWindow = timeStr,
+                    StartMinutesUtc = startMin,
+                    EndMinutesUtc = endMin,
+                    Days = days,
+                    IsEibiFormat = false,
+                    StationName = station,
+                    Language = lang,
+                    PowerKw = power,
+                    Azimuth = azi,
+                    TargetArea = ciraf,
+                    TransmitterSite = fullSite,
+                    CirafZones = ciraf,
+                    Remarks = string.IsNullOrEmpty(mode) ? "HFCC" : $"HFCC  |  Mode: {mode}"
+                });
+            }
+            return list;
+        }
+
+        // Generic fixed-width / space-aligned text fallback (legacy ILGRadio S/T, HRD W/X, custom space-padded lists)
+        private static List<ScheduleEntry> ParseGenericFixedWidthLines(List<string> rawLines)
+        {
+            var list = new List<ScheduleEntry>();
+            var freqStationTimeRegex = new Regex(@"^\s*(\d+(?:[.,]\d+)?)\s+(.+?)\s+(\d{2}:?\d{2}[-:=]\d{2}:?\d{2})(?:\s+(.*))?$");
+            var freqTimeRestRegex = new Regex(@"^\s*(\d+(?:[.,]\d+)?)\s+(\d{2}:?\d{2}[-:=]\d{2}:?\d{2})\s+(.*)$");
+
+            foreach (string rawLine in rawLines)
+            {
+                if (IsIlgIgnoredLine(rawLine)) continue;
+
+                Match m1 = freqTimeRestRegex.Match(rawLine);
+                if (m1.Success && TryParseFrequencyKhz(m1.Groups[1].Value, allowCommaDecimal: true, false, false, out double freq1))
+                {
+                    string timeStr = m1.Groups[2].Value.Trim();
+                    string rest = m1.Groups[3].Value.Trim();
+                    var parts = Regex.Split(rest, @"\s{2,}");
+                    string days = "";
+                    string station = rest;
+                    string lang = "";
+                    string site = "";
+
+                    var firstTokens = rest.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+                    if (firstTokens.Length == 2 && Regex.IsMatch(firstTokens[0], @"^[1-7.]{1,7}$"))
+                    {
+                        days = firstTokens[0];
+                        rest = firstTokens[1].Trim();
+                        parts = Regex.Split(rest, @"\s{2,}");
+                    }
+                    if (parts.Length >= 1) station = parts[0].Trim();
+                    if (parts.Length >= 2) lang = parts[1].Trim();
+                    if (parts.Length >= 3) site = parts[2].Trim();
+
+                    var (startMin, endMin) = ParseTimeRange(timeStr);
+                    list.Add(new ScheduleEntry
+                    {
+                        FrequencyKhz = freq1,
+                        TimeWindow = timeStr,
+                        StartMinutesUtc = startMin,
+                        EndMinutesUtc = endMin,
+                        Days = days,
+                        IsEibiFormat = false,
+                        StationName = station,
+                        Language = lang,
+                        TransmitterSite = site
+                    });
+                    continue;
+                }
+
+                Match m2 = freqStationTimeRegex.Match(rawLine);
+                if (m2.Success && TryParseFrequencyKhz(m2.Groups[1].Value, allowCommaDecimal: true, false, false, out double freq2))
+                {
+                    string station = m2.Groups[2].Value.Trim();
+                    string timeStr = m2.Groups[3].Value.Trim();
+                    string tail = m2.Groups[4].Success ? m2.Groups[4].Value.Trim() : "";
+
+                    string days = "";
+                    string lang = "";
+                    string site = "";
+                    if (!string.IsNullOrEmpty(tail))
+                    {
+                        var tailTokens = tail.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+                        if (tailTokens.Length >= 1 && Regex.IsMatch(tailTokens[0], @"^[1-7.]{1,7}$"))
+                        {
+                            days = tailTokens[0];
+                            tail = tailTokens.Length > 1 ? tailTokens[1].Trim() : "";
+                        }
+                        var tailCols = Regex.Split(tail, @"\s{2,}");
+                        if (tailCols.Length >= 1) lang = tailCols[0].Trim();
+                        if (tailCols.Length >= 2) site = tailCols[1].Trim();
+                    }
+
+                    var (startMin, endMin) = ParseTimeRange(timeStr);
+                    list.Add(new ScheduleEntry
+                    {
+                        FrequencyKhz = freq2,
+                        TimeWindow = timeStr,
+                        StartMinutesUtc = startMin,
+                        EndMinutesUtc = endMin,
+                        Days = days,
+                        IsEibiFormat = false,
+                        StationName = station,
+                        Language = lang,
+                        TransmitterSite = site
+                    });
+                }
+            }
+
+            return list;
+        }
+
+        private static string FindMatchingHeaderKey(Dictionary<string, int> map, Dictionary<string, int> compactMap, params string[] names)
         {
             foreach (var name in names)
+            {
+                if (map.ContainsKey(name)) return name;
+                string compact = Regex.Replace(name.ToUpperInvariant(), @"[^A-Z0-9]", "");
+                if (compactMap.ContainsKey(compact)) return compact;
+            }
+            return "";
+        }
+
+        private static string GetColByName(string[] cols, Dictionary<string, int> map, Dictionary<string, int> compactMap, params string[] names)
+        {
+            foreach (var name in names)
+            {
                 if (map.TryGetValue(name, out int idx) && idx < cols.Length && !string.IsNullOrWhiteSpace(cols[idx]))
                     return cols[idx].Trim();
+
+                string compact = Regex.Replace(name.ToUpperInvariant(), @"[^A-Z0-9]", "");
+                if (compactMap.TryGetValue(compact, out int cIdx) && cIdx < cols.Length && !string.IsNullOrWhiteSpace(cols[cIdx]))
+                    return cols[cIdx].Trim();
+            }
             return "";
         }
 
@@ -2908,16 +3603,26 @@ namespace FT710Monitor
 
         private static List<ScheduleEntry> ParseDbfFile(string path)
         {
-            var list = new List<ScheduleEntry>();
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var br = new BinaryReader(fs, Encoding.Latin1);
+            return ParseDbfStream(fs);
+        }
+
+        private static List<ScheduleEntry> ParseDbfStream(Stream fs)
+        {
+            var list = new List<ScheduleEntry>();
+            if (fs.Length < 32) return list;
+
+            using var br = new BinaryReader(fs, Encoding.Latin1, leaveOpen: true);
 
             byte version = br.ReadByte();
             br.ReadBytes(3);
-            int recordCount = br.ReadInt32();
-            short headerLength = br.ReadInt16();
-            short recordLength = br.ReadInt16();
+            uint recordCount = br.ReadUInt32();
+            ushort headerLength = br.ReadUInt16();
+            ushort recordLength = br.ReadUInt16();
             br.ReadBytes(20);
+
+            if (headerLength < 33 || recordLength < 2 || headerLength > fs.Length)
+                return list;
 
             var fields = new List<(string Name, char Type, int Length)>();
             while (fs.Position < headerLength - 1)
@@ -2927,75 +3632,119 @@ namespace FT710Monitor
 
                 byte[] nameBytes = new byte[11];
                 nameBytes[0] = firstByte;
-                br.Read(nameBytes, 1, 10);
-                string fieldName = Encoding.ASCII.GetString(nameBytes).TrimEnd('\0', ' ').ToUpperInvariant();
+                if (br.Read(nameBytes, 1, 10) < 10) break;
+
+                // dBase field names are NUL-terminated; bytes after the first 0x00 may contain uninitialized garbage
+                int nulIdx = Array.IndexOf(nameBytes, (byte)0);
+                int nameLen = nulIdx >= 0 ? nulIdx : nameBytes.Length;
+                string fieldName = Encoding.ASCII.GetString(nameBytes, 0, nameLen).Trim().ToUpperInvariant();
+
                 char fieldType = (char)br.ReadByte();
                 br.ReadBytes(4);
                 byte fieldLen = br.ReadByte();
                 br.ReadBytes(15);
 
-                fields.Add((fieldName, fieldType, fieldLen));
+                if (fieldLen > 0)
+                    fields.Add((fieldName, fieldType, fieldLen));
             }
 
-            fs.Seek(headerLength, SeekOrigin.Begin);
+            if (fields.Count == 0) return list;
 
-            for (int i = 0; i < recordCount; i++)
+            fs.Seek(headerLength, SeekOrigin.Begin);
+            if (recordCount == 0 && fs.Length > headerLength)
+                recordCount = (uint)((fs.Length - headerLength) / recordLength);
+
+            for (uint i = 0; i < recordCount; i++)
             {
                 if (fs.Position + recordLength > fs.Length) break;
                 byte deleteFlag = br.ReadByte();
+                if (deleteFlag == 0x1A) break; // dBase EOF marker
                 byte[] recordBytes = br.ReadBytes(recordLength - 1);
-                if (deleteFlag == 0x2A) continue;
+                if (deleteFlag == 0x2A) continue; // deleted record
 
                 int offset = 0;
-                var row = new Dictionary<string, string>();
+                var row = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var f in fields)
                 {
                     if (offset + f.Length <= recordBytes.Length)
                     {
-                        string val = Encoding.Latin1.GetString(recordBytes, offset, f.Length).Trim();
+                        string val;
+                        if ((f.Type == 'B' || f.Type == 'O') && f.Length == 8)
+                            val = BitConverter.ToDouble(recordBytes, offset).ToString(CultureInfo.InvariantCulture);
+                        else if (f.Type == 'I' && f.Length == 4)
+                            val = BitConverter.ToInt32(recordBytes, offset).ToString(CultureInfo.InvariantCulture);
+                        else
+                            val = Encoding.Latin1.GetString(recordBytes, offset, f.Length).Trim();
+
                         row[f.Name] = val;
                     }
                     offset += f.Length;
                 }
 
-                string freqStr = GetFirstMatch(row, "FREQKHZ", "FREQUENCY", "FREQ", "KHZ", "QRG");
-                if (!double.TryParse(freqStr, NumberStyles.Any, CultureInfo.InvariantCulture, out double freq))
+                string freqStr = GetFirstMatch(row, "FREQKHZ", "FREQUENCY", "FREQ", "KHZ", "QRG", "FRQ", "CFFREQ");
+                if (!TryParseFrequencyKhz(freqStr, allowCommaDecimal: true, headerIsHz: false, headerIsMhz: false, out double freq))
                     continue;
 
-                string timeStr = GetFirstMatch(row, "TIMES:UTC", "TIME", "UTC", "HOURS", "TIMEUTC");
+                string station = GetFirstMatch(row, "STATION", "BROADCASTER", "NAME", "CALL", "STN", "BRC");
+                string graphic = GetFirstMatch(row, "GRAPHIC");
+                if (station.Contains("#####") || graphic.Contains("#####") ||
+                    station.Contains("Copyright by ILG", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                string timeStr = GetFirstMatch(row, "TIMES:UTC", "UTC", "TIME", "HOURS", "TIMEUTC");
                 if (string.IsNullOrEmpty(timeStr))
                 {
                     string start = GetFirstMatch(row, "START", "TIMEON", "FROM");
-                    string end = GetFirstMatch(row, "END", "TIMEOFF", "TO");
+                    string end = GetFirstMatch(row, "STOP", "END", "TIMEOFF", "TO");
                     if (!string.IsNullOrEmpty(start) && !string.IsNullOrEmpty(end))
                         timeStr = $"{start}-{end}";
                 }
+
+                string site = GetFirstMatch(row, "LOCATION", "SITE", "QTH", "LOC");
+                string country = GetFirstMatch(row, "COUNTRY", "ADM", "ITU");
+                string fullSite = (!string.IsNullOrEmpty(site) && !string.IsNullOrEmpty(country) && !site.Equals(country, StringComparison.OrdinalIgnoreCase))
+                    ? $"{site} ({country})"
+                    : (!string.IsNullOrEmpty(site) ? site : country);
 
                 string longi = GetFirstMatch(row, "LONGI", "LON", "LONGITUDE");
                 string lati = GetFirstMatch(row, "LATI", "LAT", "LATITUDE");
                 double? tLat = TryParseIlgCoord(lati, isLongitude: false, out double parsedLat) ? parsedLat : null;
                 double? tLon = TryParseIlgCoord(longi, isLongitude: true, out double parsedLon) ? parsedLon : null;
+                if ((!tLat.HasValue || !tLon.HasValue) &&
+                    (TryParseIlgGcOrPosition(GetFirstMatch(row, "GC"), out double gcLat, out double gcLon) ||
+                     TryParseIlgGcOrPosition(GetFirstMatch(row, "POSITION"), out gcLat, out gcLon)))
+                {
+                    tLat = gcLat;
+                    tLon = gcLon;
+                }
 
-                var (startMin, endMin) = ParseTimeRange(timeStr);
+                string remark1 = GetFirstMatch(row, "REMARKS", "COMMENT");
+                string remark2 = GetFirstMatch(row, "NOTES", "INFO", "MODTYPE", "MOD");
+                string combinedRemarks = (!string.IsNullOrEmpty(remark1) && !string.IsNullOrEmpty(remark2) && !remark1.Equals(remark2, StringComparison.OrdinalIgnoreCase))
+                    ? $"{remark1}  |  {remark2}"
+                    : (!string.IsNullOrEmpty(remark1) ? remark1 : remark2);
+
+                string resolvedTime = string.IsNullOrEmpty(timeStr) ? "0000-2400" : timeStr;
+                var (startMin, endMin) = ParseTimeRange(resolvedTime);
 
                 list.Add(new ScheduleEntry
                 {
                     FrequencyKhz = freq,
-                    TimeWindow = timeStr,
+                    TimeWindow = resolvedTime,
                     StartMinutesUtc = startMin,
                     EndMinutesUtc = endMin,
                     Days = GetFirstMatch(row, "1=SUN", "DAYS", "DAY"),
                     IsEibiFormat = false,
-                    StationName = GetFirstMatch(row, "STATION", "BROADCASTER", "NAME", "CALL", "STN"),
+                    StationName = station,
                     Language = GetFirstMatch(row, "LANGUAGE", "LANG", "LNG"),
                     PowerKw = GetFirstMatch(row, "POWERKW", "POWER", "KW", "PWR"),
                     Azimuth = GetFirstMatch(row, "AZI", "AZIMUTH", "BEARING"),
                     TargetLat = tLat,
                     TargetLon = tLon,
-                    TargetArea = GetFirstMatch(row, "TARGET", "AREA", "ITU"),
-                    TransmitterSite = GetFirstMatch(row, "SITE", "LOCATION", "COUNTRY", "QTH"),
+                    TargetArea = GetFirstMatch(row, "TARGET", "AREA", "ITU", "ADM"),
+                    TransmitterSite = fullSite,
                     CirafZones = GetFirstMatch(row, "CIRAFZONES", "CIRAF"),
-                    Remarks = GetFirstMatch(row, "REMARKS", "COMMENT", "NOTES", "INFO")
+                    Remarks = combinedRemarks
                 });
             }
 
@@ -3012,15 +3761,18 @@ namespace FT710Monitor
 
         private static (int StartMin, int EndMin) ParseTimeRange(string timeStr)
         {
-            var clean = new string(timeStr.Where(c => char.IsDigit(c) || c == '-').ToArray());
-            var parts = clean.Split('-');
-            if (parts.Length == 2 && parts[0].Length >= 4 && parts[1].Length >= 4)
+            if (string.IsNullOrWhiteSpace(timeStr))
+                return (0, 1440);
+
+            var m = Regex.Match(timeStr.Trim(), @"(\d{2}):?(\d{2})\s*[-:=–—\s]\s*(\d{2}):?(\d{2})");
+            if (m.Success)
             {
-                int sh = int.Parse(parts[0].Substring(0, 2));
-                int sm = int.Parse(parts[0].Substring(2, 2));
-                int eh = int.Parse(parts[1].Substring(0, 2));
-                int em = int.Parse(parts[1].Substring(2, 2));
-                return (sh * 60 + sm, eh * 60 + em);
+                int sh = int.Parse(m.Groups[1].Value);
+                int sm = int.Parse(m.Groups[2].Value);
+                int eh = int.Parse(m.Groups[3].Value);
+                int em = int.Parse(m.Groups[4].Value);
+                if (sh <= 24 && sm <= 59 && eh <= 24 && em <= 59)
+                    return (sh * 60 + sm, eh * 60 + em);
             }
             return (0, 1440);
         }

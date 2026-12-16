@@ -1,4 +1,4 @@
-# 710 SWL (v1.1.0)
+# 710 SWL (v1.1.1)
 
 An unofficial Windows desktop HF broadcast schedule and CAT monitor for the Yaesu FT-710 transceiver.
 
