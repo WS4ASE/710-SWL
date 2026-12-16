@@ -2894,8 +2894,9 @@ namespace FT710Monitor
         {
             if (string.IsNullOrWhiteSpace(line)) return true;
             if (line.Contains("Copyright by ILG", StringComparison.OrdinalIgnoreCase)) return true;
-            if (line.Contains("######")) return true;
-            if (line.Contains("======")) return true;
+            string trimmed = line.TrimStart();
+            if (trimmed.StartsWith("####", StringComparison.Ordinal) || trimmed.StartsWith("====", StringComparison.Ordinal))
+                return true;
             return false;
         }
 
@@ -3054,21 +3055,21 @@ namespace FT710Monitor
 
             bool allowCommaDecimal = delim != ',';
 
-            // Scan up to the first 15 non-ignored lines for a real header row (skipping copyright/date banners)
+            // Scan up to the first 15 lines for a real header row BEFORE filtering out ######
+            // (real ILGADATA.CSV embeds the update date like "##Dec.14th 2026###############" inside column 1 of its header row)
             int headerIdx = -1;
+            int headerColCount = 0;
+            int idxGraphic = -1;
             Dictionary<string, int> colMap = new(StringComparer.OrdinalIgnoreCase);
             Dictionary<string, int> compactColMap = new(StringComparer.OrdinalIgnoreCase);
 
-            int inspected = 0;
-            for (int i = 0; i < lines.Count && inspected < 15; i++)
+            for (int i = 0; i < lines.Count && i < 15; i++)
             {
-                if (IsIlgIgnoredLine(lines[i])) continue;
-                inspected++;
-
                 var cols = SplitDelimitedLine(lines[i], delim);
                 if (IsRecognizedHeaderRow(cols))
                 {
                     headerIdx = i;
+                    headerColCount = cols.Length;
                     for (int c = 0; c < cols.Length; c++)
                     {
                         string key = NormalizeHeaderKey(cols[c]);
@@ -3078,6 +3079,22 @@ namespace FT710Monitor
                         string compact = Regex.Replace(key, @"[^A-Z0-9]", "");
                         if (!string.IsNullOrEmpty(compact) && !compactColMap.ContainsKey(compact))
                             compactColMap[compact] = c;
+
+                        if (idxGraphic < 0 && (key.Contains("TIMES BY LINES", StringComparison.OrdinalIgnoreCase) ||
+                                               key.Contains("GRAPHIC", StringComparison.OrdinalIgnoreCase)))
+                            idxGraphic = c;
+                    }
+
+                    // Official ILGADATA.CSV puts the upload date (e.g. "##Dec.14th 2026###############") in column 1's header
+                    // for the Station Name column while column 0 is FREQkhz and column 2 is TIMES:UTC.
+                    if (!compactColMap.ContainsKey("STATION") &&
+                        cols.Length > 2 &&
+                        (compactColMap.TryGetValue("FREQKHZ", out int fIdx) || compactColMap.TryGetValue("FREQ", out fIdx)) &&
+                        fIdx == 0 &&
+                        cols[1].Trim().StartsWith('#'))
+                    {
+                        colMap["STATION"] = 1;
+                        compactColMap["STATION"] = 1;
                     }
                     break;
                 }
@@ -3088,6 +3105,28 @@ namespace FT710Monitor
 
             bool freqHeaderIsHz = false;
             bool freqHeaderIsMhz = false;
+
+            // Pre-resolve column indices once for fast loading of 90,000+ row ILGRadio files
+            int[] idxFreqCols = Array.Empty<int>();
+            int[] idxTimeCols = Array.Empty<int>();
+            int[] idxStartCols = Array.Empty<int>();
+            int[] idxStopCols = Array.Empty<int>();
+            int[] idxStationCols = Array.Empty<int>();
+            int[] idxCallCols = Array.Empty<int>();
+            int[] idxSiteCols = Array.Empty<int>();
+            int[] idxCountryCols = Array.Empty<int>();
+            int[] idxLongiCols = Array.Empty<int>();
+            int[] idxLatiCols = Array.Empty<int>();
+            int[] idxGcCols = Array.Empty<int>();
+            int[] idxRemark1Cols = Array.Empty<int>();
+            int[] idxRemark2Cols = Array.Empty<int>();
+            int[] idxCirafCols = Array.Empty<int>();
+            int[] idxDaysCols = Array.Empty<int>();
+            int[] idxLangCols = Array.Empty<int>();
+            int[] idxPowerCols = Array.Empty<int>();
+            int[] idxAziCols = Array.Empty<int>();
+            int[] idxTargetCols = Array.Empty<int>();
+
             if (hasHeader)
             {
                 string matchedFreqHeader = FindMatchingHeaderKey(colMap, compactColMap,
@@ -3097,6 +3136,29 @@ namespace FT710Monitor
                     freqHeaderIsHz = true;
                 else if (matchedFreqHeader is "FREQMHZ" or "FREQUENCYMHZ" or "MHZ")
                     freqHeaderIsMhz = true;
+
+                idxFreqCols = ResolveColIndices(colMap, compactColMap,
+                    "FREQKHZ", "FREQUENCYKHZ", "FREQUENCY", "FREQ", "KHZ", "QRG", "FRQ",
+                    "FREQHZ", "FREQUENCYHZ", "HZ", "FREQMHZ", "FREQUENCYMHZ", "MHZ", "CFFREQ");
+                idxTimeCols = ResolveColIndices(colMap, compactColMap, "TIMES:UTC", "TIMESUTC", "TIME(UTC)", "TIMEUTC", "UTC", "TIME", "HOURS");
+                idxStartCols = ResolveColIndices(colMap, compactColMap, "START", "TIMEON", "FROM", "STARTTIME");
+                idxStopCols = ResolveColIndices(colMap, compactColMap, "STOP", "END", "TIMEOFF", "TO", "STOPTIME", "ENDTIME");
+                idxStationCols = ResolveColIndices(colMap, compactColMap,
+                    "STATION", "STATIONNAME", "CALL SIGN - NETWORK IDENTIFICATION", "BROADCASTER", "NAME", "CALL", "STN", "BRC");
+                idxCallCols = ResolveColIndices(colMap, compactColMap, "CALL SIGN - NETWORK IDENTIFICATION", "CALL");
+                idxSiteCols = ResolveColIndices(colMap, compactColMap, "LOCATION OF TRANSMITTER", "LOCATION", "SITE", "QTH", "LOC");
+                idxCountryCols = ResolveColIndices(colMap, compactColMap, "COUNTRY OF TRANSM.", "COUNTRY", "ADM", "ITU");
+                idxLongiCols = ResolveColIndices(colMap, compactColMap, "LONGI", "LON", "LONGITUDE");
+                idxLatiCols = ResolveColIndices(colMap, compactColMap, "LATI", "LAT", "LATITUDE");
+                idxGcCols = ResolveColIndices(colMap, compactColMap, "GC", "POSITION: LONGI,LATI", "POSITION", "COORDS");
+                idxRemark1Cols = ResolveColIndices(colMap, compactColMap, "REMARKS/COMMENT", "REMARKS", "COMMENT");
+                idxRemark2Cols = ResolveColIndices(colMap, compactColMap, "NOTES - FURTHER INFO", "NOTES", "INFO", "MODTYPE", "MOD");
+                idxCirafCols = ResolveColIndices(colMap, compactColMap, "CIRAFZONES - RECEPTION ZONES", "CIRAFZONES", "CIRAF");
+                idxDaysCols = ResolveColIndices(colMap, compactColMap, "1=SUN", "DAYS", "DAY");
+                idxLangCols = ResolveColIndices(colMap, compactColMap, "LANGUAGE", "LANG", "LNG");
+                idxPowerCols = ResolveColIndices(colMap, compactColMap, "POWERKW", "POWER", "KW", "PWR");
+                idxAziCols = ResolveColIndices(colMap, compactColMap, "AZI", "AZIMUTH", "BEARING");
+                idxTargetCols = ResolveColIndices(colMap, compactColMap, "TARGET", "AREA", "ITU", "ADM");
             }
 
             // If headerless, inspect first numeric data rows to detect ILGRadio vs EiBi positional layout
@@ -3128,40 +3190,54 @@ namespace FT710Monitor
                 var cols = SplitDelimitedLine(lines[r], delim);
                 if (cols.Length < 3) continue;
 
+                // In ILGADATA.CSV, ';' is also used as a digital-signal symbol inside the 48-char GRAPHIC column.
+                // Merge any extra columns inside GRAPHIC so all trailing columns remain aligned.
+                if (hasHeader && delim == ';' && idxGraphic >= 0 && cols.Length > headerColCount)
+                {
+                    int extra = cols.Length - headerColCount;
+                    var aligned = new string[headerColCount];
+                    Array.Copy(cols, 0, aligned, 0, idxGraphic);
+                    aligned[idxGraphic] = string.Join(";", cols, idxGraphic, extra + 1);
+                    int tailLen = headerColCount - idxGraphic - 1;
+                    if (tailLen > 0)
+                        Array.Copy(cols, idxGraphic + extra + 1, aligned, idxGraphic + 1, tailLen);
+                    cols = aligned;
+                }
+
                 if (hasHeader)
                 {
-                    string freqStr = GetColByName(cols, colMap, compactColMap,
-                        "FREQKHZ", "FREQUENCYKHZ", "FREQUENCY", "FREQ", "KHZ", "QRG", "FRQ",
-                        "FREQHZ", "FREQUENCYHZ", "HZ", "FREQMHZ", "FREQUENCYMHZ", "MHZ", "CFFREQ");
+                    string freqStr = GetFirstColAt(cols, idxFreqCols);
                     if (!TryParseFrequencyKhz(freqStr, allowCommaDecimal, freqHeaderIsHz, freqHeaderIsMhz, out double freq))
                         continue;
 
-                    string timeStr = GetColByName(cols, colMap, compactColMap, "TIMES:UTC", "TIMESUTC", "TIME(UTC)", "TIMEUTC", "UTC", "TIME", "HOURS");
+                    string station = GetFirstColAt(cols, idxStationCols);
+                    if (station.StartsWith("##", StringComparison.Ordinal) || station.Contains("####"))
+                        continue;
+
+                    string timeStr = GetFirstColAt(cols, idxTimeCols);
                     if (string.IsNullOrEmpty(timeStr))
                     {
-                        string start = GetColByName(cols, colMap, compactColMap, "START", "TIMEON", "FROM", "STARTTIME");
-                        string end = GetColByName(cols, colMap, compactColMap, "STOP", "END", "TIMEOFF", "TO", "STOPTIME", "ENDTIME");
-                        if (!string.IsNullOrEmpty(start) && !string.IsNullOrEmpty(end))
+                        string start = GetFirstColAt(cols, idxStartCols);
+                        string end = GetFirstColAt(cols, idxStopCols);
+                        // Guard against 6-digit DDMMYY FDATE/TDATE columns named "Start"/"Stop"
+                        if (!string.IsNullOrEmpty(start) && !string.IsNullOrEmpty(end) &&
+                            start.Length <= 5 && end.Length <= 5)
                             timeStr = $"{start}-{end}";
                     }
 
-                    string station = GetColByName(cols, colMap, compactColMap,
-                        "CALL SIGN - NETWORK IDENTIFICATION", "STATION", "STATIONNAME", "BROADCASTER", "NAME", "CALL", "STN", "BRC");
-                    if (station.Contains("#####")) continue;
-
-                    string site = GetColByName(cols, colMap, compactColMap, "LOCATION OF TRANSMITTER", "LOCATION", "SITE", "QTH", "LOC");
-                    string country = GetColByName(cols, colMap, compactColMap, "COUNTRY OF TRANSM.", "COUNTRY", "ADM", "ITU");
+                    string site = GetFirstColAt(cols, idxSiteCols);
+                    string country = GetFirstColAt(cols, idxCountryCols);
                     string fullSite = (!string.IsNullOrEmpty(site) && !string.IsNullOrEmpty(country) && !site.Equals(country, StringComparison.OrdinalIgnoreCase))
                         ? $"{site} ({country})"
                         : (!string.IsNullOrEmpty(site) ? site : country);
 
-                    string longi = GetColByName(cols, colMap, compactColMap, "LONGI", "LON", "LONGITUDE");
-                    string lati = GetColByName(cols, colMap, compactColMap, "LATI", "LAT", "LATITUDE");
+                    string longi = GetFirstColAt(cols, idxLongiCols);
+                    string lati = GetFirstColAt(cols, idxLatiCols);
                     double? tLat = TryParseIlgCoord(lati, isLongitude: false, out double parsedLat) ? parsedLat : null;
                     double? tLon = TryParseIlgCoord(longi, isLongitude: true, out double parsedLon) ? parsedLon : null;
                     if (!tLat.HasValue || !tLon.HasValue)
                     {
-                        string gc = GetColByName(cols, colMap, compactColMap, "GC", "POSITION", "COORDS");
+                        string gc = GetFirstColAt(cols, idxGcCols);
                         if (TryParseIlgGcOrPosition(gc, out double gcLat, out double gcLon))
                         {
                             tLat = gcLat;
@@ -3169,13 +3245,17 @@ namespace FT710Monitor
                         }
                     }
 
-                    string remark1 = GetColByName(cols, colMap, compactColMap, "REMARKS/COMMENT", "REMARKS", "COMMENT");
-                    string remark2 = GetColByName(cols, colMap, compactColMap, "NOTES - FURTHER INFO", "NOTES", "INFO", "MODTYPE", "MOD");
-                    string combinedRemarks = (!string.IsNullOrEmpty(remark1) && !string.IsNullOrEmpty(remark2) && !remark1.Equals(remark2, StringComparison.OrdinalIgnoreCase))
-                        ? $"{remark1}  |  {remark2}"
-                        : (!string.IsNullOrEmpty(remark1) ? remark1 : remark2);
+                    string remark1 = GetFirstColAt(cols, idxRemark1Cols);
+                    string remark2 = GetFirstColAt(cols, idxRemark2Cols);
+                    string callSign = GetFirstColAt(cols, idxCallCols);
+                    var remarkParts = new List<string>(3);
+                    if (!string.IsNullOrEmpty(remark1)) remarkParts.Add(remark1);
+                    if (!string.IsNullOrEmpty(remark2) && !remark2.Equals(remark1, StringComparison.OrdinalIgnoreCase)) remarkParts.Add(remark2);
+                    if (!string.IsNullOrEmpty(callSign) && !callSign.Equals(station, StringComparison.OrdinalIgnoreCase))
+                        remarkParts.Add($"Call: {callSign}");
+                    string combinedRemarks = string.Join("  |  ", remarkParts);
 
-                    string ciraf = GetColByName(cols, colMap, compactColMap, "CIRAFZONES - RECEPTION ZONES", "CIRAFZONES", "CIRAF");
+                    string ciraf = GetFirstColAt(cols, idxCirafCols);
 
                     var (startMin, endMin) = ParseTimeRange(timeStr);
                     list.Add(new ScheduleEntry
@@ -3184,15 +3264,15 @@ namespace FT710Monitor
                         TimeWindow = string.IsNullOrEmpty(timeStr) ? "0000-2400" : timeStr,
                         StartMinutesUtc = startMin,
                         EndMinutesUtc = endMin,
-                        Days = GetColByName(cols, colMap, compactColMap, "1=SUN", "DAYS", "DAY"),
+                        Days = GetFirstColAt(cols, idxDaysCols),
                         IsEibiFormat = false,
                         StationName = station,
-                        Language = GetColByName(cols, colMap, compactColMap, "LANGUAGE", "LANG", "LNG"),
-                        PowerKw = GetColByName(cols, colMap, compactColMap, "POWERKW", "POWER", "KW", "PWR"),
-                        Azimuth = GetColByName(cols, colMap, compactColMap, "AZI", "AZIMUTH", "BEARING"),
+                        Language = GetFirstColAt(cols, idxLangCols),
+                        PowerKw = GetFirstColAt(cols, idxPowerCols),
+                        Azimuth = GetFirstColAt(cols, idxAziCols),
                         TargetLat = tLat,
                         TargetLon = tLon,
-                        TargetArea = GetColByName(cols, colMap, compactColMap, "TARGET", "AREA", "ITU", "ADM"),
+                        TargetArea = GetFirstColAt(cols, idxTargetCols),
                         TransmitterSite = fullSite,
                         CirafZones = ciraf,
                         Remarks = combinedRemarks
@@ -3565,37 +3645,89 @@ namespace FT710Monitor
             return "";
         }
 
-        private static string GetColByName(string[] cols, Dictionary<string, int> map, Dictionary<string, int> compactMap, params string[] names)
+        private static int[] ResolveColIndices(Dictionary<string, int> map, Dictionary<string, int> compactMap, params string[] names)
         {
+            var indices = new List<int>(names.Length);
             foreach (var name in names)
             {
-                if (map.TryGetValue(name, out int idx) && idx < cols.Length && !string.IsNullOrWhiteSpace(cols[idx]))
-                    return cols[idx].Trim();
+                if (map.TryGetValue(name, out int idx))
+                {
+                    if (!indices.Contains(idx)) indices.Add(idx);
+                    continue;
+                }
 
                 string compact = Regex.Replace(name.ToUpperInvariant(), @"[^A-Z0-9]", "");
-                if (compactMap.TryGetValue(compact, out int cIdx) && cIdx < cols.Length && !string.IsNullOrWhiteSpace(cols[cIdx]))
-                    return cols[cIdx].Trim();
+                if (compactMap.TryGetValue(compact, out int cIdx) && !indices.Contains(cIdx))
+                    indices.Add(cIdx);
+            }
+            return indices.ToArray();
+        }
+
+        private static string GetFirstColAt(string[] cols, int[] indices)
+        {
+            for (int i = 0; i < indices.Length; i++)
+            {
+                int idx = indices[i];
+                if (idx >= 0 && idx < cols.Length)
+                {
+                    string val = cols[idx].Trim();
+                    if (val.Length > 0)
+                        return val;
+                }
             }
             return "";
         }
 
         private static string[] SplitDelimitedLine(string line, char delim)
         {
-            var result = new List<string>();
+            var result = new List<string>(32);
             var current = new StringBuilder();
             bool inQuotes = false;
+            bool atFieldStart = true;
 
-            foreach (char ch in line)
+            for (int i = 0; i < line.Length; i++)
             {
-                if (ch == '"')
-                    inQuotes = !inQuotes;
-                else if (ch == delim && !inQuotes)
+                char ch = line[i];
+                if (inQuotes)
+                {
+                    if (ch == '"')
+                    {
+                        if (i + 1 < line.Length && line[i + 1] == '"')
+                        {
+                            current.Append('"');
+                            i++;
+                        }
+                        else if (i + 1 >= line.Length || line[i + 1] == delim || char.IsWhiteSpace(line[i + 1]))
+                        {
+                            inQuotes = false;
+                        }
+                        else
+                        {
+                            current.Append('"');
+                        }
+                    }
+                    else
+                    {
+                        current.Append(ch);
+                    }
+                }
+                else if (ch == '"' && atFieldStart)
+                {
+                    inQuotes = true;
+                    atFieldStart = false;
+                }
+                else if (ch == delim)
                 {
                     result.Add(current.ToString());
                     current.Clear();
+                    atFieldStart = true;
                 }
                 else
+                {
+                    if (atFieldStart && !char.IsWhiteSpace(ch))
+                        atFieldStart = false;
                     current.Append(ch);
+                }
             }
             result.Add(current.ToString());
             return result.ToArray();
@@ -3687,7 +3819,8 @@ namespace FT710Monitor
 
                 string station = GetFirstMatch(row, "STATION", "BROADCASTER", "NAME", "CALL", "STN", "BRC");
                 string graphic = GetFirstMatch(row, "GRAPHIC");
-                if (station.Contains("#####") || graphic.Contains("#####") ||
+                if (station.StartsWith("##", StringComparison.Ordinal) || station.Contains("####") ||
+                    graphic.Contains("00##########06", StringComparison.Ordinal) ||
                     station.Contains("Copyright by ILG", StringComparison.OrdinalIgnoreCase))
                     continue;
 
@@ -3764,7 +3897,21 @@ namespace FT710Monitor
             if (string.IsNullOrWhiteSpace(timeStr))
                 return (0, 1440);
 
-            var m = Regex.Match(timeStr.Trim(), @"(\d{2}):?(\d{2})\s*[-:=–—\s]\s*(\d{2}):?(\d{2})");
+            string t = timeStr.Trim();
+            if (t.Length == 9 &&
+                char.IsDigit(t[0]) && char.IsDigit(t[1]) && char.IsDigit(t[2]) && char.IsDigit(t[3]) &&
+                (t[4] == '-' || t[4] == ':' || t[4] == '=') &&
+                char.IsDigit(t[5]) && char.IsDigit(t[6]) && char.IsDigit(t[7]) && char.IsDigit(t[8]))
+            {
+                int sh = (t[0] - '0') * 10 + (t[1] - '0');
+                int sm = (t[2] - '0') * 10 + (t[3] - '0');
+                int eh = (t[5] - '0') * 10 + (t[6] - '0');
+                int em = (t[7] - '0') * 10 + (t[8] - '0');
+                if (sh <= 24 && sm <= 59 && eh <= 24 && em <= 59)
+                    return (sh * 60 + sm, eh * 60 + em);
+            }
+
+            var m = Regex.Match(t, @"(\d{2}):?(\d{2})\s*[-:=–—\s]\s*(\d{2}):?(\d{2})");
             if (m.Success)
             {
                 int sh = int.Parse(m.Groups[1].Value);
