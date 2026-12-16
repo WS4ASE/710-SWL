@@ -2,6 +2,16 @@
 
 All notable changes to **710 SWL** will be documented in this file.
 
+## [1.3.5] - 2026-12-16
+
+### Changed
+- **Authentic FT-710 VFO Mode Indicator Colors:** Matched both active and standby VFO mode pills to the exact RGB colors sampled from the FT-710 screen:
+  - `LSB` / `USB`: `#6064F8` blue with `#F8FCF8` white text
+  - `AM` / `AM-N`: `#009400` green with `#F8FCF8` white text
+  - `CW-U` / `CW-L`: `#F80000` red with `#F8FCF8` white text
+  - `FM` / `FM-N`: `#F8FCF8` white with `#000000` black text
+  - `DATA-*` / `RTTY-*` / `PSK`: `#F87800` orange with `#F8FCF8` white text
+
 ## [1.3.4] - 2026-12-16
 
 ### Fixed

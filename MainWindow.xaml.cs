@@ -3002,17 +3002,20 @@ namespace FT710Monitor
             VfoBLabelText.Text = _isVfoBActive ? "VFO-A" : "VFO-B";
 
             // On the FT-710, MD0; returns the active (main) VFO mode and MD1; returns the standby (sub) VFO mode
-            ModeBadgeText.Text = _isVfoBActive ? _modeB : _modeA;
-            VfoBModeText.Text = _isVfoBActive ? _modeA : _modeB;
+            string activeMode = _isVfoBActive ? _modeB : _modeA;
+            string standbyMode = _isVfoBActive ? _modeA : _modeB;
+            ModeBadgeText.Text = activeMode;
+            VfoBModeText.Text = standbyMode;
 
-            Brush activeBrush = TryFindResource("Ft710BlueBadgeBrush") as Brush ?? ActiveKeyBg;
-            Brush dimBrush = TryFindResource("Ft710BlueDimBrush") as Brush ?? new SolidColorBrush((Color)ColorConverter.ConvertFromString("#323696"));
-            Brush standbyGray = TryFindResource("Ft710StandbyGrayBrush") as Brush ?? Brushes.Gray;
+            (Brush activeBg, Brush activeFg) = GetFt710ModeColors(activeMode);
+            (Brush standbyBg, Brush standbyFg) = GetFt710ModeColors(standbyMode);
 
-            VfoAModeBorder.Background = activeBrush;
-            VfoBModeBorder.Background = dimBrush;
+            VfoAModeBorder.Background = activeBg;
+            ModeBadgeText.Foreground = activeFg;
+            VfoBModeBorder.Background = standbyBg;
+            VfoBModeText.Foreground = standbyFg;
             VfoALabelText.Foreground = Ft710WhiteFg;
-            VfoBLabelText.Foreground = standbyGray;
+            VfoBLabelText.Foreground = Ft710WhiteFg;
 
             UpdateModeButtonHighlights();
             UpdateBandButtonHighlights();
@@ -3023,6 +3026,25 @@ namespace FT710Monitor
                 _currentFreqKhz = newKhz;
                 UpdateFilteredList();
             }
+        }
+
+        private static (Brush Background, Brush Foreground) GetFt710ModeColors(string mode)
+        {
+            string hexBg = (mode ?? "").Trim().ToUpperInvariant() switch
+            {
+                "AM" or "AM-N" => "#009400",
+                "CW-U" or "CW-L" => "#F80000",
+                "FM" or "FM-N" => "#F8FCF8",
+                "DATA-U" or "DATA-L" or "DATA-FM" or "DATA-FM-N" or "D-FM-N" or "RTTY-L" or "RTTY-U" or "PSK" => "#F87800",
+                _ => "#6064F8" // LSB, USB
+            };
+
+            string hexFg = hexBg == "#F8FCF8" ? "#000000" : "#F8FCF8";
+            var bg = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hexBg));
+            var fg = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hexFg));
+            bg.Freeze();
+            fg.Freeze();
+            return (bg, fg);
         }
 
         private void UpdateModeButtonHighlights()
