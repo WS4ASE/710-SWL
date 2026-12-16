@@ -2814,8 +2814,23 @@ namespace FT710Monitor
         {
         }
 
+        private static bool IsClickInsideDataGridRow(object? originalSource)
+        {
+            DependencyObject? dep = originalSource as DependencyObject;
+            while (dep != null)
+            {
+                if (dep is DataGridRow)
+                    return true;
+                if (dep is System.Windows.Controls.Primitives.DataGridColumnHeader)
+                    return false;
+                dep = VisualTreeHelper.GetParent(dep);
+            }
+            return false;
+        }
+
         private void FavoritesGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
+            if (!IsClickInsideDataGridRow(e.OriginalSource)) return;
             if (FavoritesGrid.SelectedItem is not FavoriteStation fav) return;
             long freqHz = (long)Math.Round(fav.FrequencyKhz * 1000.0);
             TuneActiveVfo(freqHz, fav.Mode, fav.Name);
@@ -3217,6 +3232,7 @@ namespace FT710Monitor
 
         private void StationsGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
+            if (!IsClickInsideDataGridRow(e.OriginalSource)) return;
             if (StationsGrid.SelectedItem is not ScheduleEntry entry) return;
             long freqHz = (long)Math.Round(entry.FrequencyKhz * 1000.0);
             TuneActiveVfo(freqHz, "AM", entry.StationName);

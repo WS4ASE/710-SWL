@@ -143,7 +143,21 @@ namespace FT710Monitor
             TimerLabelBox.Text = entry.StationName;
         }
 
-        private void BrowserGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e) => TuneSelected();
+        private void BrowserGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            DependencyObject? dep = e.OriginalSource as DependencyObject;
+            while (dep != null)
+            {
+                if (dep is System.Windows.Controls.DataGridRow)
+                {
+                    TuneSelected();
+                    return;
+                }
+                if (dep is System.Windows.Controls.Primitives.DataGridColumnHeader)
+                    return;
+                dep = System.Windows.Media.VisualTreeHelper.GetParent(dep);
+            }
+        }
 
         private void LocationCell_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
