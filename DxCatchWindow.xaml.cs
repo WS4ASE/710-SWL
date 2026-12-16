@@ -95,6 +95,7 @@ namespace FT710Monitor
             return e.StationName.Contains(q, StringComparison.OrdinalIgnoreCase)
                 || e.Language.Contains(q, StringComparison.OrdinalIgnoreCase)
                 || e.TargetArea.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || e.TargetDisplay.Contains(q, StringComparison.OrdinalIgnoreCase)
                 || e.TransmitterSite.Contains(q, StringComparison.OrdinalIgnoreCase)
                 || e.Remarks.Contains(q, StringComparison.OrdinalIgnoreCase)
                 || e.TimeWindow.Contains(q, StringComparison.OrdinalIgnoreCase)

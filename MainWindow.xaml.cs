@@ -79,6 +79,89 @@ namespace FT710Monitor
         public string TransmitterSite { get; set; } = "";
         public string CirafZones { get; set; } = "";
         public string Remarks { get; set; } = "";
+
+        public string LanguageDisplay
+        {
+            get
+            {
+                string l = (Language ?? "").Trim();
+                if (string.IsNullOrEmpty(l)
+                    || l.Equals("DATA", StringComparison.OrdinalIgnoreCase)
+                    || l.Equals("DATA:DATA", StringComparison.OrdinalIgnoreCase)
+                    || l == "-")
+                    return "";
+                return l;
+            }
+        }
+
+        public string TargetDisplay => FormatTargetArea(TargetArea);
+
+        public static string FormatTargetArea(string? raw)
+        {
+            string code = (raw ?? "").Trim();
+            if (string.IsNullOrEmpty(code)) return "";
+
+            return code.ToUpperInvariant() switch
+            {
+                "AF" => "Africa",
+                "AM" => "Americas",
+                "AS" => "Asia",
+                "CAR" => "Caribbean",
+                "CAU" => "Caucasus",
+                "CIS" => "Former USSR (CIS)",
+                "CNA" => "Central N. America",
+                "ENA" => "Eastern N. America",
+                "WNA" => "Western N. America",
+                "NAM" => "North America",
+                "CAM" => "Central America",
+                "SAM" => "South America",
+                "LAM" => "Latin America",
+                "EU" => "Europe",
+                "WEU" => "Western Europe",
+                "EEU" => "Eastern Europe",
+                "NEU" => "Northern Europe",
+                "SEU" => "Southern Europe",
+                "CEU" => "Central Europe",
+                "SEE" => "Southeast Europe",
+                "FE" => "Far East",
+                "GLO" => "Global",
+                "IN" => "Indian Subcontinent",
+                "ME" => "Middle East",
+                "OC" => "Oceania",
+                "SEA" => "Southeast Asia",
+                "SIB" => "Siberia",
+                "TIB" => "Tibet",
+                "EAF" => "East Africa",
+                "WAF" => "West Africa",
+                "NAF" => "North Africa",
+                "SAF" => "South Africa",
+                "CAF" => "Central Africa",
+                "EAS" => "East Asia",
+                "SAS" => "South Asia",
+                "CAS" => "Central Asia",
+                "WAS" => "West Asia",
+                "NAO" => "N. Atlantic Ocean",
+                "SAO" => "S. Atlantic Ocean",
+                "WIO" => "W. Indian Ocean",
+                "NE" => "Northeast",
+                "NW" => "Northwest",
+                "SE" => "Southeast",
+                "SW" => "Southwest",
+                "NNE" => "North-Northeast",
+                "NNW" => "North-Northwest",
+                "SSE" => "South-Southeast",
+                "SSW" => "South-Southwest",
+                "ENE" => "East-Northeast",
+                "ESE" => "East-Southeast",
+                "WNW" => "West-Northwest",
+                "WSW" => "West-Southwest",
+                "N" => "North",
+                "S" => "South",
+                "E" => "East",
+                "W" => "West",
+                _ => code
+            };
+        }
     }
 
     public partial class MainWindow : Window
@@ -3311,6 +3394,7 @@ namespace FT710Monitor
                     (entry.StationName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                      entry.Language.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                      entry.TargetArea.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                     entry.TargetDisplay.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                      entry.TransmitterSite.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                      entry.Remarks.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                      entry.FrequencyKhz.ToString("F1", CultureInfo.InvariantCulture).Contains(query, StringComparison.OrdinalIgnoreCase)))
