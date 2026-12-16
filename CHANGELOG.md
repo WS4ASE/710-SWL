@@ -2,6 +2,11 @@
 
 All notable changes to **710 SWL** will be documented in this file.
 
+## [1.3.1] - 2026-12-15
+
+### Added
+- **Custom FT-710 SWL App Icon & Web Assets (`Assets/`):** Added a custom multi-resolution Windows icon (`Assets/710SWL.ico`, `16×16` through `256×256`) featuring a stylized **710** over an electric-blue RF spectrum trace with a bold amber **SWL** corner tab. Wired into `710SWL.exe`, the WPF window title bar & taskbar, the Windows Installer (`Setup.exe`), Start Menu, Desktop shortcut, and *Installed Apps*. Also includes transparent website/PWA PNG assets (`710SWL-512.png`, `710SWL-192.png`, `apple-touch-icon.png`, `favicon-32x32.png`).
+
 ## [1.3.0] - 2026-12-15
 
 ### Added
