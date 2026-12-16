@@ -951,12 +951,24 @@ namespace FT710Monitor
                     return eibi;
             }
 
-            // 1. Delimited CSV / TSV / PSV (ILGRadio CSV, SDRConsole CSV, ELAD CSV, EiBi CSV)
+            // 1. Fast-detect ILGRadio current A/B/N fixed-width text (502-char columns, no delimiters)
+            bool looksLikeIlgFixed = lines.Take(30).Count(l =>
+                l.Length >= 470 &&
+                TryParseFrequencyKhz(SafeSlice(l, 0, 8), allowCommaDecimal: true, headerIsHz: false, headerIsMhz: false, out _) &&
+                LooksLikeTimeWindow(SafeSlice(l, 38, 9))) >= 2;
+            if (looksLikeIlgFixed)
+            {
+                var ilgFast = ParseIlgFixedWidthLines(lines);
+                if (ilgFast.Count > 0)
+                    return ilgFast;
+            }
+
+            // 2. Delimited CSV / TSV / PSV (ILGRadio CSV, SDRConsole CSV, ELAD CSV, EiBi CSV)
             var delimited = ParseDelimitedLines(lines, ';');
             if (delimited.Count > 0)
                 return delimited;
 
-            // 2. ILGRadio current A/B/N fixed-width text (502-char columns, no delimiters)
+            // 3. ILGRadio current A/B/N fixed-width text fallback (for shorter/trimmed files)
             var ilgFixed = ParseIlgFixedWidthLines(lines);
             if (ilgFixed.Count > 0)
                 return ilgFixed;
@@ -2978,7 +2990,13 @@ namespace FT710Monitor
         private static bool LooksLikeTimeWindow(string s)
         {
             if (string.IsNullOrWhiteSpace(s)) return false;
-            return Regex.IsMatch(s.Trim(), @"^\d{2}:?\d{2}\s*[-:=–—]\s*\d{2}:?\d{2}$");
+            string t = s.Trim();
+            if (t.Length == 9 &&
+                char.IsDigit(t[0]) && char.IsDigit(t[1]) && char.IsDigit(t[2]) && char.IsDigit(t[3]) &&
+                (t[4] == '-' || t[4] == ':' || t[4] == '=') &&
+                char.IsDigit(t[5]) && char.IsDigit(t[6]) && char.IsDigit(t[7]) && char.IsDigit(t[8]))
+                return true;
+            return Regex.IsMatch(t, @"^\d{2}:?\d{2}\s*[-:=–—]\s*\d{2}:?\d{2}$");
         }
 
         private static string NormalizeHeaderKey(string raw)
@@ -3398,6 +3416,9 @@ namespace FT710Monitor
                     continue;
 
                 string station = SafeSlice(rawLine, 8, 30);
+                if (station.StartsWith("##", StringComparison.Ordinal) || station.Contains("####"))
+                    continue;
+
                 string utc = SafeSlice(rawLine, 38, 9);
                 string startFld = rawLine.Length >= 425 ? SafeSlice(rawLine, 420, 5) : "";
                 string stopFld = rawLine.Length >= 430 ? SafeSlice(rawLine, 425, 5) : "";
@@ -3415,8 +3436,6 @@ namespace FT710Monitor
                 // Require either a valid UTC time window at offset 38 or full-length A/B record with station text
                 if (!hasValidUtc && (rawLine.Length < 120 || string.IsNullOrWhiteSpace(station)))
                     continue;
-
-                if (station.Contains("#####")) continue;
 
                 string days = SafeSlice(rawLine, 47, 7);
                 string lang = SafeSlice(rawLine, 54, 20);
@@ -3455,9 +3474,12 @@ namespace FT710Monitor
                     tLon = gcLon;
                 }
 
-                string combinedRemarks = (!string.IsNullOrEmpty(remark1) && !string.IsNullOrEmpty(remark2) && !remark1.Equals(remark2, StringComparison.OrdinalIgnoreCase))
-                    ? $"{remark1}  |  {remark2}"
-                    : (!string.IsNullOrEmpty(remark1) ? remark1 : remark2);
+                var remarkParts = new List<string>(3);
+                if (!string.IsNullOrEmpty(remark1)) remarkParts.Add(remark1);
+                if (!string.IsNullOrEmpty(remark2) && !remark2.Equals(remark1, StringComparison.OrdinalIgnoreCase)) remarkParts.Add(remark2);
+                if (!string.IsNullOrEmpty(call) && !call.Equals(station, StringComparison.OrdinalIgnoreCase))
+                    remarkParts.Add($"Call: {call}");
+                string combinedRemarks = string.Join("  |  ", remarkParts);
                 if (!string.IsNullOrEmpty(mod) && string.IsNullOrEmpty(combinedRemarks))
                     combinedRemarks = mod;
 
