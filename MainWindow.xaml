@@ -562,15 +562,32 @@
                             ToolTip="Remove selected favorite from list" Click="RemoveFavoriteBtn_Click"/>
                 </StackPanel>
 
-                <!-- Center: Live Station Search -->
+                <!-- Center: Live Station Search & Language Filter -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <TextBlock Text="SEARCH:" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <TextBox x:Name="SearchBox" Width="280" Background="#000000" Foreground="#F8FCF8" CaretBrush="#F88000"
+                    <TextBox x:Name="SearchBox" Width="220" Background="#000000" Foreground="#F8FCF8" CaretBrush="#F88000"
                              BorderBrush="#383838" BorderThickness="1" FontSize="12" Padding="6,2"
-                             ToolTip="Filter by station name, language (e.g. EN), country, target area, or frequency"
+                             ToolTip="Filter by station name, language (e.g. English), country, target area, or frequency"
                              TextChanged="SearchBox_TextChanged"/>
-                    <Button x:Name="ClearSearchBtn" Content="✕" Style="{StaticResource FtSegmentedKeyButton}" Padding="7,2" Margin="-1,0,0,0"
+                    <Button x:Name="ClearSearchBtn" Content="✕" Style="{StaticResource FtSegmentedKeyButton}" Padding="7,2" Margin="-1,0,10,0"
                             ToolTip="Clear search filter" Click="ClearSearchBtn_Click"/>
+                    <TextBlock Text="LANG:" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox x:Name="LangFilterCombo" Width="118" SelectedIndex="0" FontSize="12"
+                              ToolTip="Filter schedule by language or broadcast type"
+                              SelectionChanged="FilterCriteria_Changed">
+                        <ComboBoxItem Content="All" Tag=""/>
+                        <ComboBoxItem Content="Voice / Broadcast" Tag="VOICE_ONLY"/>
+                        <ComboBoxItem Content="English" Tag="EN"/>
+                        <ComboBoxItem Content="Spanish" Tag="SP"/>
+                        <ComboBoxItem Content="French" Tag="FR"/>
+                        <ComboBoxItem Content="German" Tag="DE"/>
+                        <ComboBoxItem Content="Portuguese" Tag="PT"/>
+                        <ComboBoxItem Content="Arabic" Tag="AR"/>
+                        <ComboBoxItem Content="Chinese" Tag="CH"/>
+                        <ComboBoxItem Content="Russian" Tag="RU"/>
+                        <ComboBoxItem Content="Japanese" Tag="JA"/>
+                        <ComboBoxItem Content="Data / Utility" Tag="DATA_ONLY"/>
+                    </ComboBox>
                 </StackPanel>
 
                 <!-- Right: Full Band Toggle, DX Timer & Match Count -->
@@ -588,7 +605,7 @@
         <Border Grid.Row="4" Background="#000000" BorderBrush="#2E2E2E" BorderThickness="1">
             <Grid>
                 <DataGrid x:Name="StationsGrid" AutoGenerateColumns="False" IsReadOnly="True"
-                          CanUserSortColumns="False"
+                          CanUserSortColumns="True"
                           SelectionMode="Single"
                           SelectionChanged="StationsGrid_SelectionChanged"
                           MouseDoubleClick="StationsGrid_MouseDoubleClick"
@@ -617,7 +634,7 @@
                         <DataGridTextColumn Header="PWR" Binding="{Binding PowerKw}" Width="54"/>
                         <DataGridTextColumn Header="DIST (mi)" Binding="{Binding DistanceDisplay}" Width="76"/>
                         <DataGridTextColumn Header="TARGET" Binding="{Binding TargetDisplay}" Width="140"/>
-                        <DataGridTemplateColumn Header="LOCATION" Width="*">
+                        <DataGridTemplateColumn Header="LOCATION" SortMemberPath="TransmitterSite" Width="*">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding TransmitterSite}" ToolTip="{Binding LocationTooltip}"
