@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=710 SWL
+GenericName=HF Broadcast Schedule & CAT Monitor
+Comment=HF broadcast schedule browser and live Yaesu FT-710 CAT monitor (WS4ASE)
+Exec=710SWL
+Icon=710SWL
+Terminal=false
+Categories=HamRadio;Network;Utility;
+Keywords=Yaesu;FT-710;SWL;Shortwave;CAT;EiBi;ILGRadio;Ham;Amateur Radio;
+StartupWMClass=710SWL

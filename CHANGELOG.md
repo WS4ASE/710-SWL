@@ -2,6 +2,15 @@
 
 All notable changes to **710 SWL** will be documented in this file.
 
+## [2.0.0] - 2026-12-15
+
+### Added
+- **Native Cross-Platform Support (Windows, Linux & macOS):** Ported the UI from Windows-only WPF to **Avalonia UI 12** on **.NET 10 LTS**, preserving the authentic Yaesu FT-710 dark aesthetic, slanted `Russo One` digits, S1–S9 +60 dB arc S-meter, band/mode/RX decks, and slide-out settings drawer across all three operating systems.
+- **Linux & Raspberry Pi Packaging:** Added automated builds for universal **AppImage** (`linux-x64` & `linux-arm64`), native **`.deb`** (Ubuntu/Debian), and native **`.rpm`** (Fedora) packages, with smart `/dev/ttyUSB*` & `/dev/ttyACM*` port discovery and helpful `dialout` group permission guidance.
+- **macOS Packaging (Apple Silicon & Intel):** Added `.dmg` disk images (`osx-arm64` & `osx-x64`) with a proper `710 SWL.app` bundle, `.icns` icon, and `/dev/cu.*` serial port prioritization.
+- **Modular Core Architecture & Automated Test Suite:** Extracted `710SWL.Core` (FT-710 CAT client, EiBi/ILGRadio parsers & downloaders, Maidenhead math, cross-platform DPAPI/AES-256-GCM secret storage, and cross-platform SHA-256 self-updater) with permanent `xUnit` tests (`tests/710SWL.Tests`) running on Ubuntu, Windows, and macOS in GitHub Actions CI.
+- **Cross-Platform Self-Updater:** Extended the SHA-256 verified GitHub Releases self-updater to support Linux AppImage atomic replace-and-relaunch and macOS `.dmg` download-and-open alongside Windows Installer and Portable ZIP modes.
+
 ## [1.3.1] - 2026-12-15
 
 ### Added

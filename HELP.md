@@ -64,8 +64,11 @@
 
 ## 6. App Updates & Local Data Locations
 
-* **Automatic App Updates:** **710 SWL** checks GitHub Releases automatically on startup (configurable under **SETTINGS ☰ > APP UPDATES & ABOUT**) or whenever you click **CHECK FOR UPDATES**. When a new version is published, **710 SWL** displays the release notes, downloads the matching package for your installation type (**Windows Installer** or **Standalone Portable ZIP**), verifies its **SHA-256** checksum, and upgrades & relaunches automatically while keeping all user data intact.
-* **Settings, Favorites & Cached Schedules:** Stored in `%LocalAppData%\710SWL\`. Deleting this folder resets preferences and forces a fresh schedule cache on next launch.
+* **Automatic App Updates:** **710 SWL** checks GitHub Releases automatically on startup (configurable under **SETTINGS ☰ > APP UPDATES & ABOUT**) or whenever you click **CHECK FOR UPDATES**. When a new version is published, **710 SWL** displays the release notes, downloads the matching package for your OS and installation type (**Windows Installer / Portable ZIP**, **Linux AppImage**, or **macOS `.dmg`**), verifies its **SHA-256** checksum, and upgrades automatically while keeping all user data intact.
+* **Settings, Favorites & Cached Schedules:**
+  * **Windows:** `%LocalAppData%\710SWL\`
+  * **Linux:** `~/.config/710SWL/` (or `$XDG_CONFIG_HOME/710SWL/`)
+  * **macOS:** `~/Library/Application Support/710SWL/`
 
 ---
 
@@ -73,10 +76,11 @@
 
 | Symptom | Likely Cause & Fix |
 | :--- | :--- |
-| **COM port opens, but frequency stays blank** | You likely selected the **Standard** COM port instead of the **Enhanced** COM port, or `CAT RATE` does not match the radio's menu setting (`38400` default). |
-| **Access to COM port denied** | Another program (WSJT-X, Ham Radio Deluxe, Log4OM, Omni-Rig) already has the Enhanced COM port open. Close the other program or use a virtual port splitter. |
-| **No stations appear on a known broadcast frequency** | Confirm your Windows system clock and time zone are accurate (so `UTC` matches actual UTC), or toggle **ALL HOURS & DAYS** to verify the station's schedule window. |
-| **Windows SmartScreen warning / won't launch** | Releases bundle **.NET 10 LTS** (no separate runtime install needed). If Windows SmartScreen appears on an unsigned build, click **More info** → **Run anyway**. |
+| **COM / serial port opens, but frequency stays blank** | Select the **Enhanced** COM port (Windows), the first `/dev/ttyUSB*` (Linux), or `/dev/cu.SLAB_USBtoUART*` / `/dev/cu.usbserial*` (macOS), and verify `CAT RATE` matches your FT-710 (`38400` default). |
+| **Linux: Permission denied opening `/dev/ttyUSB0`** | Add your user to the `dialout` group once: `sudo usermod -aG dialout $USER` (on Fedora also check `lock` if needed), then log out and back in. |
+| **Access to serial port denied** | Another program (WSJT-X, Ham Radio Deluxe, FLDIGI, Omni-Rig) already has the Enhanced CAT port open. Close the other program or use a CAT splitter / `rigctld`. |
+| **No stations appear on a known broadcast frequency** | Confirm your system clock and time zone are accurate (so `UTC` matches actual UTC), or toggle **ALL HOURS & DAYS** to verify the station's schedule window. |
+| **Windows SmartScreen / macOS Gatekeeper warning** | Releases bundle **.NET 10 LTS** and are built publicly on GitHub Actions with SHA-256 checksums. On Windows click **More info → Run anyway**; on macOS allow the app under **System Settings → Privacy & Security → Open Anyway**. |
 
 ---
 

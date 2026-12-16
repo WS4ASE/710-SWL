@@ -1,0 +1,182 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Swl710.Desktop.App"
+             RequestedThemeVariant="Dark">
+
+    <Application.Resources>
+        <FontFamily x:Key="Ft710FreqFont">avares://710SWL/Assets/Fonts#Russo One</FontFamily>
+
+        <!-- Exact FT-710 Display Palette -->
+        <SolidColorBrush x:Key="Ft710BlueBrush" Color="#6064F8"/>
+        <SolidColorBrush x:Key="Ft710BlueDimBrush" Color="#323696"/>
+        <SolidColorBrush x:Key="Ft710AmberBrush" Color="#F88000"/>
+        <SolidColorBrush x:Key="Ft710RedBrush" Color="#F81818"/>
+        <SolidColorBrush x:Key="Ft710WhiteBrush" Color="#F8FCF8"/>
+        <SolidColorBrush x:Key="Ft710StandbyGrayBrush" Color="#808080"/>
+
+        <!-- FT-710 Glossy Metallic Tile & Soft-Key Vertical Gradients -->
+        <LinearGradientBrush x:Key="Ft710TileBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#303030" Offset="0.0"/>
+            <GradientStop Color="#24221E" Offset="0.22"/>
+            <GradientStop Color="#1C1915" Offset="0.62"/>
+            <GradientStop Color="#13110E" Offset="1.0"/>
+        </LinearGradientBrush>
+
+        <LinearGradientBrush x:Key="Ft710SoftKeyBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#343434" Offset="0.0"/>
+            <GradientStop Color="#25231F" Offset="0.24"/>
+            <GradientStop Color="#1B1814" Offset="0.65"/>
+            <GradientStop Color="#12100C" Offset="1.0"/>
+        </LinearGradientBrush>
+
+        <LinearGradientBrush x:Key="Ft710SoftKeyHoverBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#42445A" Offset="0.0"/>
+            <GradientStop Color="#2B2C3D" Offset="0.35"/>
+            <GradientStop Color="#1C1C2A" Offset="1.0"/>
+        </LinearGradientBrush>
+
+        <LinearGradientBrush x:Key="Ft710BlueBadgeBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#7276FF" Offset="0.0"/>
+            <GradientStop Color="#6064F8" Offset="0.45"/>
+            <GradientStop Color="#4D51DC" Offset="1.0"/>
+        </LinearGradientBrush>
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme />
+        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
+
+        <!-- FT-710 Soft-Key Button -->
+        <Style Selector="Button.ft-soft">
+            <Setter Property="Background" Value="{StaticResource Ft710SoftKeyBrush}"/>
+            <Setter Property="Foreground" Value="#F8FCF8"/>
+            <Setter Property="BorderBrush" Value="#464646"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.ft-soft:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Ft710SoftKeyHoverBrush}"/>
+            <Setter Property="BorderBrush" Value="#6064F8"/>
+            <Setter Property="Foreground" Value="#F8FCF8"/>
+        </Style>
+        <Style Selector="Button.ft-soft:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Ft710BlueBadgeBrush}"/>
+            <Setter Property="BorderBrush" Value="#888CFF"/>
+            <Setter Property="Foreground" Value="#F8FCF8"/>
+        </Style>
+
+        <!-- FT-710 Mini Key Button -->
+        <Style Selector="Button.ft-mini">
+            <Setter Property="Background" Value="{StaticResource Ft710SoftKeyBrush}"/>
+            <Setter Property="Foreground" Value="#E4E4E4"/>
+            <Setter Property="BorderBrush" Value="#3E3E3E"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="5,4"/>
+            <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.ft-mini:pointerover /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="#6064F8"/>
+            <Setter Property="Foreground" Value="#F8FCF8"/>
+        </Style>
+        <Style Selector="Button.ft-mini:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Ft710BlueBadgeBrush}"/>
+            <Setter Property="Foreground" Value="#F8FCF8"/>
+        </Style>
+
+        <!-- Active / Highlighted Key State -->
+        <Style Selector="Button.ft-active">
+            <Setter Property="Background" Value="{StaticResource Ft710BlueBadgeBrush}"/>
+            <Setter Property="BorderBrush" Value="#888CFF"/>
+            <Setter Property="Foreground" Value="#F8FCF8"/>
+        </Style>
+        <Style Selector="Button.ft-amber">
+            <Setter Property="Background" Value="#2B1600"/>
+            <Setter Property="BorderBrush" Value="#F88000"/>
+            <Setter Property="Foreground" Value="#F88000"/>
+        </Style>
+
+        <!-- Scroll-Wheel Frequency Digits -->
+        <Style Selector="Border.freq-digit-border">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0,0,0,3"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="1,0"/>
+            <Setter Property="Cursor" Value="SizeNorthSouth"/>
+        </Style>
+        <Style Selector="Border.freq-digit-border:pointerover">
+            <Setter Property="Background" Value="#161844"/>
+            <Setter Property="BorderBrush" Value="#6064F8"/>
+        </Style>
+
+        <Style Selector="TextBlock.freq-digit">
+            <Setter Property="FontFamily" Value="{StaticResource Ft710FreqFont}"/>
+            <Setter Property="FontSize" Value="50"/>
+            <Setter Property="Foreground" Value="#F8FCF8"/>
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Bottom"/>
+            <Setter Property="RenderTransform">
+                <TransformGroup>
+                    <ScaleTransform ScaleX="1.1" ScaleY="1.0"/>
+                    <SkewTransform AngleX="-12"/>
+                </TransformGroup>
+            </Setter>
+        </Style>
+
+        <Style Selector="TextBlock.freq-dot">
+            <Setter Property="FontFamily" Value="{StaticResource Ft710FreqFont}"/>
+            <Setter Property="FontSize" Value="50"/>
+            <Setter Property="Foreground" Value="#F8FCF8"/>
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Bottom"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="RenderTransform">
+                <TransformGroup>
+                    <ScaleTransform ScaleX="1.1" ScaleY="1.0"/>
+                    <SkewTransform AngleX="-12"/>
+                </TransformGroup>
+            </Setter>
+        </Style>
+
+        <!-- FT-710 DataGrid Styling -->
+        <Style Selector="DataGridColumnHeader">
+            <Setter Property="Background" Value="{StaticResource Ft710TileBrush}"/>
+            <Setter Property="Foreground" Value="#F88000"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="BorderBrush" Value="#363636"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+            <Setter Property="Padding" Value="8,6"/>
+        </Style>
+        <Style Selector="DataGridRow">
+            <Setter Property="Background" Value="#050505"/>
+            <Setter Property="Foreground" Value="#F8FCF8"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="DataGridRow:nth-child(even)">
+            <Setter Property="Background" Value="#101012"/>
+        </Style>
+        <Style Selector="DataGridRow:selected /template/ Rectangle#BackgroundRectangle">
+            <Setter Property="Fill" Value="#6064F8"/>
+            <Setter Property="Opacity" Value="0.85"/>
+        </Style>
+        <Style Selector="DataGridRow:pointerover /template/ Rectangle#BackgroundRectangle">
+            <Setter Property="Fill" Value="#252855"/>
+            <Setter Property="Opacity" Value="0.7"/>
+        </Style>
+    </Application.Styles>
+</Application>

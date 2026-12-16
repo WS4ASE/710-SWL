@@ -6,24 +6,28 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace FT710Monitor
+namespace Swl710.Core.Updates
 {
     public enum AppUpdateMode
     {
-        Installed,
-        Portable
+        WindowsInstalled,
+        WindowsPortable,
+        LinuxAppImage,
+        LinuxManual,
+        MacOsDmg
     }
 
     public sealed class AppReleaseInfo
     {
         public string TagName { get; init; } = "";
-        public Version Version { get; init; } = new(1, 0, 0);
+        public Version Version { get; init; } = new(2, 0, 0);
         public string ReleaseUrl { get; init; } = AppUpdater.ReleasesPageUrl;
         public string ReleaseNotes { get; init; } = "";
         public DateTimeOffset? PublishedAt { get; init; }
@@ -32,13 +36,17 @@ namespace FT710Monitor
         public long AssetSizeBytes { get; init; }
         public string? Sha256AssetName { get; init; }
         public string? Sha256AssetDownloadUrl { get; init; }
-        public AppUpdateMode InstallMode { get; init; } = AppUpdateMode.Portable;
+        public AppUpdateMode InstallMode { get; init; } = AppUpdateMode.WindowsPortable;
     }
 
     /// <summary>
-    /// Zero-dependency GitHub Releases self-updater with SHA-256 verification.
-    /// Supports both Inno Setup installed copies (via Setup.exe /SILENT) and
-    /// portable standalone ZIP copies (via temporary swap-and-relaunch script).
+    /// Cross-platform GitHub Releases self-updater with SHA-256 verification.
+    /// Supports:
+    /// - Windows Installed (Inno Setup Setup.exe /SILENT /relaunch=1)
+    /// - Windows Portable (standalone.zip swap &amp; relaunch)
+    /// - Linux AppImage (atomic file replacement + chmod +x + relaunch)
+    /// - Linux .deb / .rpm / standalone (downloads AppImage or opens Releases)
+    /// - macOS Apple Silicon / Intel (downloads verified .dmg &amp; opens in Finder)
     /// </summary>
     public static class AppUpdater
     {
@@ -47,33 +55,65 @@ namespace FT710Monitor
 
         public static string StagingRootDir => Path.Combine(Path.GetTempPath(), "710SWL_Update");
 
+        public static string GetCurrentRidArch()
+        {
+            return RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64";
+        }
+
         public static AppUpdateMode DetectInstallMode(string baseDirectory)
         {
-            if (string.IsNullOrWhiteSpace(baseDirectory) || !Directory.Exists(baseDirectory))
-                return AppUpdateMode.Portable;
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+                return AppUpdateMode.MacOsDmg;
 
-            try
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
             {
-                if (File.Exists(Path.Combine(baseDirectory, "unins000.exe")))
-                    return AppUpdateMode.Installed;
-
-                if (Directory.EnumerateFiles(baseDirectory, "unins*.exe", SearchOption.TopDirectoryOnly).Any())
-                    return AppUpdateMode.Installed;
-            }
-            catch
-            {
+                string? appImagePath = Environment.GetEnvironmentVariable("APPIMAGE");
+                if (!string.IsNullOrWhiteSpace(appImagePath) && File.Exists(appImagePath))
+                    return AppUpdateMode.LinuxAppImage;
+                return AppUpdateMode.LinuxManual;
             }
 
-            return AppUpdateMode.Portable;
+            // Windows
+            if (!string.IsNullOrWhiteSpace(baseDirectory) && Directory.Exists(baseDirectory))
+            {
+                try
+                {
+                    if (File.Exists(Path.Combine(baseDirectory, "unins000.exe")) ||
+                        Directory.EnumerateFiles(baseDirectory, "unins*.exe", SearchOption.TopDirectoryOnly).Any())
+                        return AppUpdateMode.WindowsInstalled;
+                }
+                catch
+                {
+                }
+            }
+
+            return AppUpdateMode.WindowsPortable;
         }
+
+        public static string FormatInstallModeLabel(AppUpdateMode mode) => mode switch
+        {
+            AppUpdateMode.WindowsInstalled => "Installed",
+            AppUpdateMode.WindowsPortable => "Standalone",
+            AppUpdateMode.LinuxAppImage => "AppImage",
+            AppUpdateMode.LinuxManual => "Linux",
+            AppUpdateMode.MacOsDmg => "macOS",
+            _ => "Desktop"
+        };
+
+        public static string FormatUpdateMethodDescription(AppUpdateMode mode) => mode switch
+        {
+            AppUpdateMode.WindowsInstalled => "Windows Installer (silent in-place upgrade)",
+            AppUpdateMode.WindowsPortable => "Windows Portable ZIP (automatic replace & relaunch)",
+            AppUpdateMode.LinuxAppImage => "Linux AppImage (atomic replace & relaunch)",
+            AppUpdateMode.LinuxManual => "Linux Package (download verified AppImage or open Releases)",
+            AppUpdateMode.MacOsDmg => "macOS Disk Image (.dmg verified & opened in Finder)",
+            _ => "GitHub Releases"
+        };
 
         public static Version GetCurrentVersion(Assembly? assembly = null)
         {
-            var raw = (assembly ?? Assembly.GetExecutingAssembly()).GetName().Version;
-            if (raw == null)
-                return new Version(1, 0, 0, 0);
-
-            return NormalizeVersion(raw);
+            var raw = (assembly ?? Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly()).GetName().Version;
+            return raw == null ? new Version(2, 0, 0, 0) : NormalizeVersion(raw);
         }
 
         public static Version NormalizeVersion(Version v)
@@ -96,20 +136,15 @@ namespace FT710Monitor
         public static bool TryParseVersion(string? raw, out Version version)
         {
             version = new Version(0, 0, 0, 0);
-            if (string.IsNullOrWhiteSpace(raw))
-                return false;
+            if (string.IsNullOrWhiteSpace(raw)) return false;
 
             string cleaned = raw.Trim();
             if (cleaned.StartsWith("v", StringComparison.OrdinalIgnoreCase))
                 cleaned = cleaned[1..];
 
             int plusIdx = cleaned.IndexOf('+');
-            if (plusIdx >= 0)
-                cleaned = cleaned[..plusIdx];
-
-            // Exclude prerelease tags (e.g. 1.4.0-rc1) from stable update checks
-            if (cleaned.Contains('-'))
-                return false;
+            if (plusIdx >= 0) cleaned = cleaned[..plusIdx];
+            if (cleaned.Contains('-')) return false;
 
             if (!Version.TryParse(cleaned, out var parsed) || parsed == null)
                 return false;
@@ -119,20 +154,13 @@ namespace FT710Monitor
         }
 
         public static bool IsNewerVersion(Version current, Version candidate)
-        {
-            return NormalizeVersion(candidate) > NormalizeVersion(current);
-        }
+            => NormalizeVersion(candidate) > NormalizeVersion(current);
 
         public static bool IsTrustedGitHubDownloadUrl(string? url)
         {
-            if (string.IsNullOrWhiteSpace(url))
-                return false;
-
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
-                return false;
-
-            if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-                return false;
+            if (string.IsNullOrWhiteSpace(url)) return false;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
+            if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)) return false;
 
             string host = uri.Host;
             return string.Equals(host, "github.com", StringComparison.OrdinalIgnoreCase)
@@ -140,15 +168,13 @@ namespace FT710Monitor
                 || host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase);
         }
 
-        public static AppReleaseInfo? ParseLatestReleaseJson(string json, AppUpdateMode mode)
+        public static AppReleaseInfo? ParseLatestReleaseJson(string json, AppUpdateMode mode, string? archOverride = null)
         {
-            if (string.IsNullOrWhiteSpace(json))
-                return null;
+            if (string.IsNullOrWhiteSpace(json)) return null;
 
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-                return null;
+            if (root.ValueKind != JsonValueKind.Object) return null;
 
             if (root.TryGetProperty("draft", out var draftProp) && draftProp.ValueKind == JsonValueKind.True)
                 return null;
@@ -156,12 +182,10 @@ namespace FT710Monitor
                 return null;
 
             string tagName = root.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() ?? "" : "";
-            if (!TryParseVersion(tagName, out var parsedVersion))
-                return null;
+            if (!TryParseVersion(tagName, out var parsedVersion)) return null;
 
             string htmlUrl = root.TryGetProperty("html_url", out var htmlProp) ? htmlProp.GetString() ?? ReleasesPageUrl : ReleasesPageUrl;
-            if (!IsTrustedGitHubDownloadUrl(htmlUrl))
-                htmlUrl = ReleasesPageUrl;
+            if (!IsTrustedGitHubDownloadUrl(htmlUrl)) htmlUrl = ReleasesPageUrl;
 
             string body = root.TryGetProperty("body", out var bodyProp) ? bodyProp.GetString() ?? "" : "";
 
@@ -186,30 +210,35 @@ namespace FT710Monitor
                 .Where(a => !string.IsNullOrWhiteSpace(a.Name) && IsTrustedGitHubDownloadUrl(a.Url))
                 .ToList();
 
+            string arch = string.IsNullOrWhiteSpace(archOverride) ? GetCurrentRidArch() : archOverride.ToLowerInvariant();
             (string Name, string Url, long Size) selected = default;
 
-            if (mode == AppUpdateMode.Installed)
+            switch (mode)
             {
-                selected = assets.FirstOrDefault(a =>
-                    a.Name.EndsWith("-win-x64-Setup.exe", StringComparison.OrdinalIgnoreCase));
+                case AppUpdateMode.WindowsInstalled:
+                    selected = assets.FirstOrDefault(a => a.Name.EndsWith("-win-x64-Setup.exe", StringComparison.OrdinalIgnoreCase));
+                    if (string.IsNullOrEmpty(selected.Name))
+                        selected = assets.FirstOrDefault(a => a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && a.Name.Contains("Setup", StringComparison.OrdinalIgnoreCase));
+                    break;
 
-                if (string.IsNullOrEmpty(selected.Name))
-                {
-                    selected = assets.FirstOrDefault(a =>
-                        a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-                        a.Name.Contains("Setup", StringComparison.OrdinalIgnoreCase));
-                }
-            }
-            else
-            {
-                selected = assets.FirstOrDefault(a =>
-                    a.Name.EndsWith("-win-x64-standalone.zip", StringComparison.OrdinalIgnoreCase));
+                case AppUpdateMode.WindowsPortable:
+                    selected = assets.FirstOrDefault(a => a.Name.EndsWith("-win-x64-standalone.zip", StringComparison.OrdinalIgnoreCase));
+                    if (string.IsNullOrEmpty(selected.Name))
+                        selected = assets.FirstOrDefault(a => a.Name.EndsWith("-win-x64.zip", StringComparison.OrdinalIgnoreCase));
+                    break;
 
-                if (string.IsNullOrEmpty(selected.Name))
-                {
-                    selected = assets.FirstOrDefault(a =>
-                        a.Name.EndsWith("-win-x64.zip", StringComparison.OrdinalIgnoreCase));
-                }
+                case AppUpdateMode.LinuxAppImage:
+                case AppUpdateMode.LinuxManual:
+                    selected = assets.FirstOrDefault(a => a.Name.EndsWith($"-linux-{arch}.AppImage", StringComparison.OrdinalIgnoreCase));
+                    if (string.IsNullOrEmpty(selected.Name))
+                        selected = assets.FirstOrDefault(a => a.Name.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase) && a.Name.Contains(arch, StringComparison.OrdinalIgnoreCase));
+                    break;
+
+                case AppUpdateMode.MacOsDmg:
+                    selected = assets.FirstOrDefault(a => a.Name.EndsWith($"-osx-{arch}.dmg", StringComparison.OrdinalIgnoreCase));
+                    if (string.IsNullOrEmpty(selected.Name))
+                        selected = assets.FirstOrDefault(a => a.Name.EndsWith(".dmg", StringComparison.OrdinalIgnoreCase) && a.Name.Contains(arch, StringComparison.OrdinalIgnoreCase));
+                    break;
             }
 
             if (string.IsNullOrEmpty(selected.Name))
@@ -226,8 +255,8 @@ namespace FT710Monitor
                 ReleaseUrl = htmlUrl,
                 ReleaseNotes = body.Trim(),
                 PublishedAt = publishedAt,
-                AssetName = selected.Name,
-                AssetDownloadUrl = selected.Url,
+                AssetName = selected.Name ?? "",
+                AssetDownloadUrl = selected.Url ?? "",
                 AssetSizeBytes = selected.Size,
                 Sha256AssetName = string.IsNullOrEmpty(shaAsset.Name) ? null : shaAsset.Name,
                 Sha256AssetDownloadUrl = string.IsNullOrEmpty(shaAsset.Url) ? null : shaAsset.Url,
@@ -237,22 +266,18 @@ namespace FT710Monitor
 
         public static string? ParseExpectedSha256(string? content)
         {
-            if (string.IsNullOrWhiteSpace(content))
-                return null;
+            if (string.IsNullOrWhiteSpace(content)) return null;
 
             string firstLine = content.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
             string token = firstLine.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
-            if (token.Length != 64)
-                return null;
+            if (token.Length != 64) return null;
 
             for (int i = 0; i < token.Length; i++)
             {
                 char c = token[i];
-                bool isHex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-                if (!isHex)
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
                     return null;
             }
-
             return token.ToLowerInvariant();
         }
 
@@ -266,11 +291,8 @@ namespace FT710Monitor
         public static bool VerifyFileSha256(string filePath, string expectedHex)
         {
             string? normalizedExpected = ParseExpectedSha256(expectedHex);
-            if (normalizedExpected == null || !File.Exists(filePath))
-                return false;
-
-            string actualHex = ComputeFileSha256(filePath);
-            return string.Equals(actualHex, normalizedExpected, StringComparison.OrdinalIgnoreCase);
+            if (normalizedExpected == null || !File.Exists(filePath)) return false;
+            return string.Equals(ComputeFileSha256(filePath), normalizedExpected, StringComparison.OrdinalIgnoreCase);
         }
 
         public static HttpClient CreateUpdateHttpClient(string userAgent, TimeSpan timeout)
@@ -295,10 +317,7 @@ namespace FT710Monitor
             return ParseLatestReleaseJson(json, mode);
         }
 
-        public static async Task<string> FetchExpectedSha256Async(
-            HttpClient httpClient,
-            string sha256Url,
-            CancellationToken ct = default)
+        public static async Task<string> FetchExpectedSha256Async(HttpClient httpClient, string sha256Url, CancellationToken ct = default)
         {
             if (!IsTrustedGitHubDownloadUrl(sha256Url))
                 throw new InvalidOperationException("Refusing to download checksum from untrusted host.");
@@ -306,10 +325,7 @@ namespace FT710Monitor
             using var resp = await httpClient.GetAsync(sha256Url, ct).ConfigureAwait(false);
             resp.EnsureSuccessStatusCode();
             string text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-            string? hex = ParseExpectedSha256(text);
-            if (hex == null)
-                throw new InvalidDataException("Downloaded SHA-256 checksum file is invalid.");
-            return hex;
+            return ParseExpectedSha256(text) ?? throw new InvalidDataException("Downloaded SHA-256 checksum file is invalid.");
         }
 
         public static async Task DownloadFileWithProgressAsync(
@@ -339,19 +355,16 @@ namespace FT710Monitor
             int bytesRead;
 
             progress?.Report((0, totalBytes));
-
             while ((bytesRead = await remoteStream.ReadAsync(buffer.AsMemory(0, buffer.Length), ct).ConfigureAwait(false)) > 0)
             {
                 await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), ct).ConfigureAwait(false);
                 downloaded += bytesRead;
-
                 if (downloaded - lastReported >= 131072 || (totalBytes.HasValue && downloaded >= totalBytes.Value))
                 {
                     lastReported = downloaded;
                     progress?.Report((downloaded, totalBytes));
                 }
             }
-
             await fileStream.FlushAsync(ct).ConfigureAwait(false);
             progress?.Report((downloaded, totalBytes));
         }
@@ -360,7 +373,6 @@ namespace FT710Monitor
         {
             if (Directory.Exists(extractRoot))
                 Directory.Delete(extractRoot, recursive: true);
-
             Directory.CreateDirectory(extractRoot);
             ZipFile.ExtractToDirectory(zipPath, extractRoot, overwriteFiles: true);
             return ResolveExtractedPayloadDirectory(extractRoot, expectedExeName);
@@ -370,11 +382,9 @@ namespace FT710Monitor
         {
             if (File.Exists(Path.Combine(extractRoot, expectedExeName)))
                 return extractRoot;
-
             var subDirs = Directory.GetDirectories(extractRoot);
             if (subDirs.Length == 1 && File.Exists(Path.Combine(subDirs[0], expectedExeName)))
                 return subDirs[0];
-
             throw new InvalidDataException($"Update archive does not contain {expectedExeName}.");
         }
 
@@ -393,11 +403,7 @@ namespace FT710Monitor
             }
         }
 
-        public static string BuildPortableUpdateBatchScript(
-            int currentPid,
-            string sourceDir,
-            string targetDir,
-            string exeName)
+        public static string BuildPortableUpdateBatchScript(int currentPid, string sourceDir, string targetDir, string exeName)
         {
             string cleanSrc = SanitizeBatchPath(sourceDir);
             string cleanDst = SanitizeBatchPath(targetDir);
@@ -411,7 +417,6 @@ namespace FT710Monitor
             sb.AppendLine($"set \"SRC={cleanSrc}\"");
             sb.AppendLine($"set \"DST={cleanDst}\"");
             sb.AppendLine($"set \"EXE={cleanExe}\"");
-            sb.AppendLine();
             sb.AppendLine("set /a TRIES=0");
             sb.AppendLine(":waitloop");
             sb.AppendLine("tasklist /FI \"PID eq %PID%\" 2>NUL | findstr /R /C:\" %PID% \" >NUL");
@@ -421,7 +426,6 @@ namespace FT710Monitor
             sb.AppendLine("    timeout /t 1 /nobreak >NUL");
             sb.AppendLine("    goto waitloop");
             sb.AppendLine(")");
-            sb.AppendLine();
             sb.AppendLine(":copyfiles");
             sb.AppendLine("timeout /t 1 /nobreak >NUL");
             sb.AppendLine("set /a COPYTRIES=0");
@@ -434,10 +438,29 @@ namespace FT710Monitor
             sb.AppendLine("        goto copyloop");
             sb.AppendLine("    )");
             sb.AppendLine(")");
-            sb.AppendLine();
             sb.AppendLine("start \"\" \"%DST%\\%EXE%\"");
             sb.AppendLine("rmdir /S /Q \"%SRC%\" 2>NUL");
             sb.AppendLine("exit /b 0");
+            return sb.ToString();
+        }
+
+        public static string BuildLinuxAppImageSwapScript(int currentPid, string downloadedAppImage, string targetAppImage)
+        {
+            static string ShEscape(string p) => "'" + p.Replace("'", "'\"'\"'") + "'";
+            var sb = new StringBuilder();
+            sb.AppendLine("#!/bin/sh");
+            sb.AppendLine($"PID={currentPid}");
+            sb.AppendLine($"SRC={ShEscape(downloadedAppImage)}");
+            sb.AppendLine($"DST={ShEscape(targetAppImage)}");
+            sb.AppendLine("TRIES=0");
+            sb.AppendLine("while kill -0 \"$PID\" 2>/dev/null && [ \"$TRIES\" -lt 60 ]; do");
+            sb.AppendLine("  sleep 0.5");
+            sb.AppendLine("  TRIES=$((TRIES + 1))");
+            sb.AppendLine("done");
+            sb.AppendLine("chmod +x \"$SRC\"");
+            sb.AppendLine("mv -f \"$SRC\" \"$DST\" || cp -f \"$SRC\" \"$DST\"");
+            sb.AppendLine("chmod +x \"$DST\"");
+            sb.AppendLine("nohup \"$DST\" >/dev/null 2>&1 &");
             return sb.ToString();
         }
 
@@ -445,14 +468,12 @@ namespace FT710Monitor
         {
             if (string.IsNullOrWhiteSpace(value))
                 throw new ArgumentException("Update path cannot be empty.", nameof(value));
-
             if (value.Contains('"') || value.Contains('\r') || value.Contains('\n'))
                 throw new InvalidOperationException("Update path contains unsupported characters.");
-
             return value.TrimEnd('\\', '/').Replace("%", "%%");
         }
 
-        public static void LaunchInstallerUpdate(string installerPath)
+        public static void LaunchWindowsInstallerUpdate(string installerPath)
         {
             Process.Start(new ProcessStartInfo
             {
@@ -462,7 +483,7 @@ namespace FT710Monitor
             });
         }
 
-        public static void LaunchPortableUpdate(string batchScriptPath, bool requiresElevation)
+        public static void LaunchWindowsPortableUpdate(string batchScriptPath, bool requiresElevation)
         {
             var psi = new ProcessStartInfo
             {
@@ -471,10 +492,33 @@ namespace FT710Monitor
                 UseShellExecute = true,
                 WindowStyle = ProcessWindowStyle.Hidden
             };
-            if (requiresElevation)
-                psi.Verb = "runas";
-
+            if (requiresElevation) psi.Verb = "runas";
             Process.Start(psi);
+        }
+
+        public static void LaunchLinuxAppImageUpdate(string shellScriptPath)
+        {
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                try { File.SetUnixFileMode(shellScriptPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); } catch { }
+            }
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "/bin/sh",
+                ArgumentList = { shellScriptPath },
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+        }
+
+        public static void OpenMacOsDmg(string dmgPath)
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "open",
+                ArgumentList = { dmgPath },
+                UseShellExecute = false
+            });
         }
 
         public static void CleanupOldStagingFiles()
@@ -486,7 +530,6 @@ namespace FT710Monitor
             }
             catch
             {
-                // Ignore locked files; next startup will clean them up.
             }
         }
     }

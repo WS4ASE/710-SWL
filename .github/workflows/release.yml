@@ -1,241 +1,363 @@
-name: Release 710 SWL
+name: Release 710 SWL (Windows, Linux & macOS)
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (leave blank to use v<Version> from FT710Monitor.csproj)'
+        description: 'Optional release tag override (defaults to v<Version> from 710SWL.Desktop.csproj)'
         required: false
-        default: ''
         type: string
-      draft:
-        description: 'Create as a draft release'
-        required: false
-        default: false
-        type: boolean
       prerelease:
-        description: 'Mark as a pre-release'
+        description: 'Mark GitHub Release as prerelease (recommended for v2.0 beta/RC testing)'
         required: false
         default: false
         type: boolean
+  push:
+    tags:
+      - 'v*.*.*'
 
 permissions:
   contents: write
 
 jobs:
-  build-and-release:
-    name: Build Windows x64 (.NET 10 LTS) & Publish Release
+  prepare:
+    name: Test & Resolve Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run test suite
+        run: dotnet test 710SWL.sln -c Release
+
+      - name: Resolve version and tag
+        id: ver
+        shell: bash
+        run: |
+          VER=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/710SWL.Desktop/710SWL.Desktop.csproj | head -n 1 | tr -d '[:space:]')
+          if [ -z "$VER" ]; then echo "Could not resolve Version"; exit 1; fi
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="v${VER}"
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Resolved Version=$VER Tag=$TAG"
+
+  build-windows:
+    name: Build Windows x64 (Setup.exe & Standalone ZIP)
+    needs: prepare
     runs-on: windows-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - uses: actions/checkout@v4
 
-      - name: Setup .NET 10 SDK
-        uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
       - name: Ensure Inno Setup 6 is available
         shell: pwsh
         run: |
-          $found = (Get-Command "ISCC.exe" -ErrorAction SilentlyContinue) -or
-                   (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe") -or
-                   (Test-Path "C:\Program Files\Inno Setup 6\ISCC.exe")
-          if (-not $found) {
-            Write-Host "Inno Setup 6 not preinstalled; installing via Chocolatey..."
+          $iscc = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue
+          if (-not $iscc -and -not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
             choco install innosetup -y --no-progress
-          } else {
-            Write-Host "Inno Setup 6 is available."
           }
 
-      - name: Resolve version and validate tag
-        id: meta
+      - name: Build Windows Installer & Standalone ZIP
         shell: pwsh
+        run: .\build.ps1 -BuildInstaller
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: |
+            dist/710SWL-v*-win-x64-Setup.exe
+            dist/710SWL-v*-win-x64-Setup.exe.sha256
+            dist/710SWL-v*-win-x64-standalone.zip
+            dist/710SWL-v*-win-x64-standalone.zip.sha256
+
+  build-linux:
+    name: Build Linux (${{ matrix.rid }} — AppImage, .deb, .rpm)
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: linux-x64
+            deb_arch: amd64
+            rpm_arch: x86_64
+            appimage_arch: x86_64
+          - rid: linux-arm64
+            deb_arch: arm64
+            rpm_arch: aarch64
+            appimage_arch: aarch64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install Linux packaging tools (rpmbuild)
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
+      - name: Publish self-contained ${{ matrix.rid }}
+        run: |
+          dotnet publish src/710SWL.Desktop/710SWL.Desktop.csproj \
+            -c Release -r ${{ matrix.rid }} \
+            --self-contained -p:SelfContained=true \
+            -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:EnableCompressionInSingleFile=true \
+            -p:DebugType=none -p:DebugSymbols=false \
+            -o out/${{ matrix.rid }}
+
+      - name: Package AppImage, .deb, and .rpm
+        shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          INPUT_TAG: ${{ inputs.tag }}
+          VER: ${{ needs.prepare.outputs.version }}
+          RID: ${{ matrix.rid }}
+          DEB_ARCH: ${{ matrix.deb_arch }}
+          RPM_ARCH: ${{ matrix.rpm_arch }}
+          APPIMAGE_ARCH: ${{ matrix.appimage_arch }}
         run: |
-          [xml]$csproj = Get-Content -Path "FT710Monitor.csproj"
-          $version = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
-          if (-not $version) {
-            throw "Could not read <Version> from FT710Monitor.csproj"
-          }
+          set -euo pipefail
+          mkdir -p dist
 
-          $expectedTag = "v$version"
-          if ($env:EVENT_NAME -eq "push") {
-            $tag = $env:REF_NAME
-          } elseif (-not [string]::IsNullOrWhiteSpace($env:INPUT_TAG)) {
-            $tag = $env:INPUT_TAG.Trim()
-          } else {
-            $tag = $expectedTag
-          }
+          # 1. AppImage
+          APPDIR="stage/710SWL.AppDir"
+          rm -rf "$APPDIR"
+          mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/512x512/apps"
+          cp "out/$RID/710SWL" "$APPDIR/usr/bin/710SWL"
+          chmod +x "$APPDIR/usr/bin/710SWL"
+          cp packaging/linux/710SWL.desktop "$APPDIR/710SWL.desktop"
+          cp packaging/linux/710SWL.desktop "$APPDIR/usr/share/applications/710SWL.desktop"
+          cp Assets/710SWL-512.png "$APPDIR/710SWL.png"
+          cp Assets/710SWL-512.png "$APPDIR/usr/share/icons/hicolor/512x512/apps/710SWL.png"
+          cat > "$APPDIR/AppRun" <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/710SWL" "$@"
+          EOF
+          chmod +x "$APPDIR/AppRun"
 
-          if ($tag -ne $expectedTag) {
-            throw "Release tag '$tag' does not match FT710Monitor.csproj <Version> '$version' (expected '$expectedTag')."
-          }
+          curl -fsSL -o appimagetool.AppImage "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x appimagetool.AppImage
+          APPIMAGE_OUT="dist/710SWL-v${VER}-${RID}.AppImage"
+          ARCH="$APPIMAGE_ARCH" ./appimagetool.AppImage --appimage-extract-and-run "$APPDIR" "$APPIMAGE_OUT"
+          chmod +x "$APPIMAGE_OUT"
+          (cd dist && sha256sum "$(basename "$APPIMAGE_OUT")" > "$(basename "$APPIMAGE_OUT").sha256")
 
-          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Resolved release version: $version (tag: $tag)"
+          # 2. Debian / Ubuntu .deb
+          DEBDIR="stage/deb"
+          rm -rf "$DEBDIR"
+          mkdir -p "$DEBDIR/DEBIAN" "$DEBDIR/usr/bin" "$DEBDIR/usr/share/applications" "$DEBDIR/usr/share/icons/hicolor/512x512/apps" "$DEBDIR/usr/share/doc/710swl"
+          cp "out/$RID/710SWL" "$DEBDIR/usr/bin/710SWL"
+          chmod 755 "$DEBDIR/usr/bin/710SWL"
+          cp packaging/linux/710SWL.desktop "$DEBDIR/usr/share/applications/710SWL.desktop"
+          cp Assets/710SWL-512.png "$DEBDIR/usr/share/icons/hicolor/512x512/apps/710SWL.png"
+          cp README.md HELP.md CHANGELOG.md LICENSE "$DEBDIR/usr/share/doc/710swl/"
+          cat > "$DEBDIR/DEBIAN/control" <<EOF
+          Package: 710swl
+          Version: ${VER}
+          Section: hamradio
+          Priority: optional
+          Architecture: ${DEB_ARCH}
+          Maintainer: William Everette (WS4ASE) <ws4ase@gmail.com>
+          Description: HF Broadcast Schedule & CAT Monitor for the Yaesu FT-710
+           Self-contained .NET 10 LTS + Avalonia UI desktop utility for shortwave listening
+           and live Yaesu FT-710 CAT control with EiBi and ILGRadio schedule support.
+          EOF
+          DEB_OUT="dist/710SWL-v${VER}-${RID}.deb"
+          dpkg-deb --build --root-owner-group "$DEBDIR" "$DEB_OUT"
+          (cd dist && sha256sum "$(basename "$DEB_OUT")" > "$(basename "$DEB_OUT").sha256")
 
-      - name: Build self-contained Standalone ZIP and Windows Installer via build.ps1
-        shell: pwsh
+          # 3. Fedora / RHEL .rpm
+          RPMROOT="$(pwd)/stage/rpmbuild"
+          rm -rf "$RPMROOT"
+          mkdir -p "$RPMROOT"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+          cat > "$RPMROOT/SPECS/710swl.spec" <<EOF
+          Name:           710swl
+          Version:        ${VER}
+          Release:        1
+          Summary:        HF Broadcast Schedule & CAT Monitor for the Yaesu FT-710
+          License:        MIT
+          URL:            https://github.com/WS4ASE/710-SWL
+          AutoReqProv:    no
+          %define _build_id_links none
+
+          %description
+          Self-contained .NET 10 LTS + Avalonia UI desktop utility for shortwave listening
+          and live Yaesu FT-710 CAT control with EiBi and ILGRadio schedule support.
+
+          %install
+          mkdir -p %{buildroot}/usr/bin
+          mkdir -p %{buildroot}/usr/share/applications
+          mkdir -p %{buildroot}/usr/share/icons/hicolor/512x512/apps
+          install -m 755 $(pwd)/out/${RID}/710SWL %{buildroot}/usr/bin/710SWL
+          install -m 644 $(pwd)/packaging/linux/710SWL.desktop %{buildroot}/usr/share/applications/710SWL.desktop
+          install -m 644 $(pwd)/Assets/710SWL-512.png %{buildroot}/usr/share/icons/hicolor/512x512/apps/710SWL.png
+
+          %files
+          /usr/bin/710SWL
+          /usr/share/applications/710SWL.desktop
+          /usr/share/icons/hicolor/512x512/apps/710SWL.png
+          EOF
+          rpmbuild --define "_topdir $RPMROOT" --target "$RPM_ARCH" -bb "$RPMROOT/SPECS/710swl.spec"
+          BUILT_RPM=$(find "$RPMROOT/RPMS" -name '*.rpm' | head -n 1)
+          RPM_OUT="dist/710SWL-v${VER}-${RID}.rpm"
+          cp "$BUILT_RPM" "$RPM_OUT"
+          (cd dist && sha256sum "$(basename "$RPM_OUT")" > "$(basename "$RPM_OUT").sha256")
+
+          ls -lh dist/
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.rid }}
+          path: dist/*
+
+  build-macos:
+    name: Build macOS (${{ matrix.rid }} — .dmg)
+    needs: prepare
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [ osx-arm64, osx-x64 ]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish self-contained ${{ matrix.rid }}
         run: |
-          .\build.ps1 -BuildInstaller
+          dotnet publish src/710SWL.Desktop/710SWL.Desktop.csproj \
+            -c Release -r ${{ matrix.rid }} \
+            --self-contained -p:SelfContained=true \
+            -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:EnableCompressionInSingleFile=true \
+            -p:DebugType=none -p:DebugSymbols=false \
+            -o out/${{ matrix.rid }}
 
-      # Optional future hook: sign bin\Release\net10.0-windows\win-x64\publish\710SWL.exe
-      # and dist\710SWL-v<version>-win-x64-Setup.exe here via Azure Artifact Signing or SignPath Foundation,
-      # then regenerate the .sha256 files before uploading.
-
-      - name: Verify release packages and SHA-256 checksums
-        id: verify
-        shell: pwsh
+      - name: Build 710 SWL.app and .dmg
+        shell: bash
         env:
-          VERSION: ${{ steps.meta.outputs.version }}
+          VER: ${{ needs.prepare.outputs.version }}
+          RID: ${{ matrix.rid }}
         run: |
-          function Verify-Artifact([string]$fileName) {
-            $filePath = Join-Path "dist" $fileName
-            $shaPath = "$filePath.sha256"
-            if (-not (Test-Path $filePath)) { throw "Expected artifact not found: $filePath" }
-            if (-not (Test-Path $shaPath)) { throw "Expected SHA-256 file not found: $shaPath" }
+          set -euo pipefail
+          mkdir -p dist stage/dmg
 
-            $actualHash = (Get-FileHash -Path $filePath -Algorithm SHA256).Hash
-            $recordedLine = (Get-Content -Path $shaPath -Raw).Trim()
-            $expectedLine = "$actualHash  $fileName"
-            if ($recordedLine -ne $expectedLine) {
-              throw "SHA-256 mismatch for $fileName! Expected '$expectedLine', got '$recordedLine'"
-            }
-            $sizeMB = [math]::Round((Get-Item $filePath).Length / 1MB, 2)
-            Write-Host "Verified $fileName ($sizeMB MB), SHA-256: $actualHash"
-            return @{ Path = $filePath; ShaPath = $shaPath; Name = $fileName; Hash = $actualHash; SizeMB = $sizeMB }
-          }
+          # Generate macOS .icns from Assets/710SWL-512.png
+          ICONSET="stage/710SWL.iconset"
+          mkdir -p "$ICONSET"
+          for sz in 16 32 128 256 512; do
+            sips -z $sz $sz Assets/710SWL-512.png --out "$ICONSET/icon_${sz}x${sz}.png" >/dev/null
+          done
+          for sz in 16 32 128 256; do
+            dbl=$((sz * 2))
+            sips -z $dbl $dbl Assets/710SWL-512.png --out "$ICONSET/icon_${sz}x${sz}@2x.png" >/dev/null
+          done
+          iconutil -c icns "$ICONSET" -o stage/710SWL.icns
 
-          $setup = Verify-Artifact "710SWL-v$($env:VERSION)-win-x64-Setup.exe"
-          $zip = Verify-Artifact "710SWL-v$($env:VERSION)-win-x64-standalone.zip"
+          # Assemble .app bundle
+          APP="stage/dmg/710 SWL.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          cp "out/$RID/710SWL" "$APP/Contents/MacOS/710SWL"
+          chmod +x "$APP/Contents/MacOS/710SWL"
+          cp stage/710SWL.icns "$APP/Contents/Resources/710SWL.icns"
+          sed "s/__APP_VERSION__/${VER}/g" packaging/macos/Info.plist > "$APP/Contents/Info.plist"
 
-          "setup_path=$($setup.Path)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "setup_sha_path=$($setup.ShaPath)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "setup_name=$($setup.Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "setup_sha256=$($setup.Hash)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          # Ad-hoc sign so Apple Silicon accepts the bundle cleanly
+          codesign --force --deep --sign - "$APP"
 
-          "zip_path=$($zip.Path)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "zip_sha_path=$($zip.ShaPath)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "zip_name=$($zip.Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "zip_sha256=$($zip.Hash)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          # Create drag-and-drop Applications symlink and compressed DMG
+          ln -s /Applications stage/dmg/Applications
+          DMG_OUT="dist/710SWL-v${VER}-${RID}.dmg"
+          hdiutil create -volname "710 SWL v${VER}" -srcfolder stage/dmg -ov -format UDZO "$DMG_OUT"
+          (cd dist && shasum -a 256 "$(basename "$DMG_OUT")" > "$(basename "$DMG_OUT").sha256")
+          ls -lh dist/
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.rid }}
+          path: dist/*
+
+  publish-release:
+    name: Publish Unified GitHub Release
+    needs: [ prepare, build-windows, build-linux, build-macos ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-dist
+          merge-multiple: true
+
+      - name: Verify all SHA-256 checksums
+        working-directory: all-dist
+        run: |
+          ls -lh
+          sed -i 's/\r$//' *.sha256
+          for sha in *.sha256; do
+            sha256sum -c "$sha"
+          done
 
       - name: Generate release notes from CHANGELOG.md
-        id: notes
-        shell: pwsh
+        shell: bash
         env:
-          VERSION: ${{ steps.meta.outputs.version }}
-          TAG: ${{ steps.meta.outputs.tag }}
-          SETUP_NAME: ${{ steps.verify.outputs.setup_name }}
-          SETUP_SHA256: ${{ steps.verify.outputs.setup_sha256 }}
-          ZIP_NAME: ${{ steps.verify.outputs.zip_name }}
-          ZIP_SHA256: ${{ steps.verify.outputs.zip_sha256 }}
-          REPO: ${{ github.repository }}
+          VER: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
-          $notesFile = Join-Path $env:RUNNER_TEMP "release-notes.md"
-          $changelogLines = Get-Content -Path "CHANGELOG.md"
-          $pattern = "^## \[$([regex]::Escape($env:VERSION))\]"
+          awk -v ver="$VER" '
+            $0 ~ "^## \\[" ver "\\]" { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > release_notes.md
 
-          $inSection = $false
-          $sectionLines = [System.Collections.Generic.List[string]]::new()
-          foreach ($line in $changelogLines) {
-            if ($line -match $pattern) {
-              $inSection = $true
-              $sectionLines.Add($line)
-              continue
-            }
-            if ($inSection -and $line -match "^## \[") {
-              break
-            }
-            if ($inSection) {
-              $sectionLines.Add($line)
-            }
-          }
+          if [ ! -s release_notes.md ]; then
+            echo "Release ${TAG} of 710 SWL (.NET 10 LTS + Avalonia UI — Windows, Linux & macOS)." > release_notes.md
+          fi
 
-          if ($sectionLines.Count -gt 0) {
-            $body = ($sectionLines -join "`n").Trim()
-          } else {
-            $body = "## 710 SWL $($env:TAG)"
-          }
+          cat >> release_notes.md <<EOF
 
-          $prevTag = (git tag -l "v*" --sort=-v:refname | Where-Object { $_ -ne $env:TAG } | Select-Object -First 1)
-          $footer = @(
-            ""
-            "### Downloads (Windows 10/11 x64 — Self-Contained .NET 10 LTS, No Runtime Install Required)"
-            "- **Windows Installer:** ``$($env:SETUP_NAME)`` — Per-user setup (no admin prompt), Start Menu & optional Desktop shortcut, clean uninstall, preserves settings in ``%LocalAppData%\710SWL``."
-            "  - SHA-256: ``$($env:SETUP_SHA256)``"
-            "- **Standalone Portable ZIP:** ``$($env:ZIP_NAME)`` — Unzip and run ``710SWL.exe`` anywhere with no installation required (includes ``README.md``, ``HELP.md``, ``CHANGELOG.md``, and ``LICENSE``)."
-            "  - SHA-256: ``$($env:ZIP_SHA256)``"
-          )
-          if ($prevTag) {
-            $footer += ""
-            $footer += "**Full Changelog:** https://github.com/$($env:REPO)/compare/$prevTag...$($env:TAG)"
-          }
+          ---
+          ### Downloads (Self-Contained .NET 10 LTS — No Runtime Install Required)
+          - **Windows (x64):** \`710SWL-v${VER}-win-x64-Setup.exe\` *(Recommended per-user installer)* or \`710SWL-v${VER}-win-x64-standalone.zip\` *(Portable)*
+          - **Linux (Ubuntu / Fedora / Mint / Raspberry Pi):** \`710SWL-v${VER}-linux-x64.AppImage\` / \`linux-arm64.AppImage\` *(Universal)*, plus native \`.deb\` and \`.rpm\` packages
+          - **macOS (Apple Silicon & Intel):** \`710SWL-v${VER}-osx-arm64.dmg\` (M1–M4) or \`710SWL-v${VER}-osx-x64.dmg\` (Intel)
+          - Every artifact includes a matching \`.sha256\` checksum file verified automatically by 710 SWL's built-in self-updater.
+          EOF
 
-          $fullNotes = $body + "`n" + ($footer -join "`n") + "`n"
-          Set-Content -Path $notesFile -Value $fullNotes -Encoding utf8
-          "file=$notesFile" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Generated release notes:"
-          Write-Host $fullNotes
-
-      - name: Publish GitHub Release
-        shell: pwsh
+      - name: Create or Update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EVENT_NAME: ${{ github.event_name }}
-          COMMIT_SHA: ${{ github.sha }}
-          TAG: ${{ steps.meta.outputs.tag }}
-          SETUP_PATH: ${{ steps.verify.outputs.setup_path }}
-          SETUP_SHA_PATH: ${{ steps.verify.outputs.setup_sha_path }}
-          ZIP_PATH: ${{ steps.verify.outputs.zip_path }}
-          ZIP_SHA_PATH: ${{ steps.verify.outputs.zip_sha_path }}
-          NOTES_FILE: ${{ steps.notes.outputs.file }}
-          IS_DRAFT: ${{ inputs.draft }}
-          IS_PRERELEASE: ${{ inputs.prerelease }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          PRERELEASE: ${{ inputs.prerelease }}
         run: |
-          $tag = $env:TAG
-          $prevEap = $ErrorActionPreference
-          $ErrorActionPreference = "Continue"
-          $null = gh release view $tag 2>$null
-          $releaseExists = ($LASTEXITCODE -eq 0)
-          $ErrorActionPreference = $prevEap
-          if ($releaseExists) {
-            throw "Release '$tag' already exists. Delete it first or bump <Version> in FT710Monitor.csproj."
-          }
-
-          $ghArgs = @(
-            "release", "create", $tag,
-            $env:SETUP_PATH,
-            $env:SETUP_SHA_PATH,
-            $env:ZIP_PATH,
-            $env:ZIP_SHA_PATH,
-            "--title", "710 SWL $tag",
-            "--notes-file", $env:NOTES_FILE
-          )
-
-          if ($env:EVENT_NAME -eq "workflow_dispatch") {
-            $ghArgs += @("--target", $env:COMMIT_SHA)
-          }
-          if ($env:IS_DRAFT -eq "true") {
-            $ghArgs += "--draft"
-          }
-          if ($env:IS_PRERELEASE -eq "true") {
-            $ghArgs += "--prerelease"
-          }
-          if ($env:IS_DRAFT -ne "true" -and $env:IS_PRERELEASE -ne "true") {
-            $ghArgs += "--latest"
-          }
-
-          gh @ghArgs
-          if ($LASTEXITCODE -ne 0) {
-            throw "gh release create failed with exit code $LASTEXITCODE"
-          }
+          PRE_FLAG=""
+          if [ "$PRERELEASE" = "true" ]; then PRE_FLAG="--prerelease"; fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" all-dist/* --clobber
+            gh release edit "$TAG" --notes-file release_notes.md
+          else
+            gh release create "$TAG" all-dist/* --title "710 SWL ${TAG}" --notes-file release_notes.md $PRE_FLAG
+          fi

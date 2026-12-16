@@ -2,11 +2,11 @@
 ; Build via: ISCC.exe /DAppVersion=1.3.0 /DSourceDir=..\bin\Release\net10.0-windows\win-x64\publish /DOutputDir=..\dist installer\710SWL.iss
 
 #ifndef AppVersion
-  #define AppVersion "1.3.1"
+  #define AppVersion "2.0.0"
 #endif
 
 #ifndef SourceDir
-  #define SourceDir "..\bin\Release\net10.0-windows\win-x64\publish"
+  #define SourceDir "..\src\710SWL.Desktop\bin\Release\net10.0\win-x64\publish"
 #endif
 
 #ifndef OutputDir

@@ -1,0 +1,31 @@
+name: CI Build & Test
+
+on:
+  push:
+    branches: [ main, v2-avalonia ]
+  pull_request:
+    branches: [ main, v2-avalonia ]
+
+jobs:
+  build-and-test:
+    name: Build & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest, macos-latest ]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build 710SWL.sln
+        run: dotnet build 710SWL.sln -c Release
+
+      - name: Run unit tests
+        run: dotnet test 710SWL.sln -c Release --no-build --verbosity normal

@@ -14,13 +14,14 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
 
-# 1. Read <Version> and <TargetFramework> automatically from FT710Monitor.csproj
-[xml]$csproj = Get-Content -Path "FT710Monitor.csproj"
+# 1. Read <Version> and <TargetFramework> automatically from 710SWL.Desktop.csproj
+$csprojPath = Join-Path $PSScriptRoot "src\710SWL.Desktop\710SWL.Desktop.csproj"
+[xml]$csproj = Get-Content -Path $csprojPath
 $version = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
-if (-not $version) { $version = "1.0.0" }
+if (-not $version) { $version = "2.0.0" }
 
 $tfm = ($csproj.Project.PropertyGroup.TargetFramework | Where-Object { $_ } | Select-Object -First 1).Trim()
-if (-not $tfm) { $tfm = "net10.0-windows" }
+if (-not $tfm) { $tfm = "net10.0" }
 
 $selfContained = -not $FrameworkDependent
 $suffix = if ($selfContained) { "win-x64-standalone" } else { "win-x64" }
@@ -48,10 +49,10 @@ Get-Process -Name "710SWL" -ErrorAction SilentlyContinue | ForEach-Object {
 Start-Sleep -Milliseconds 300
 
 # 3. Publish single-file Release executable
-$publishDir = Join-Path $PSScriptRoot "bin\Release\$tfm\win-x64\publish"
+$publishDir = Join-Path $PSScriptRoot "src\710SWL.Desktop\bin\Release\$tfm\win-x64\publish"
 if (Test-Path $publishDir) { Remove-Item -Path $publishDir -Recurse -Force }
 
-dotnet publish "FT710Monitor.csproj" -c Release -r win-x64 @scArgs `
+dotnet publish $csprojPath -c Release -r win-x64 @scArgs `
     -p:PublishSingleFile=true `
     -p:DebugType=none `
     -p:DebugSymbols=false

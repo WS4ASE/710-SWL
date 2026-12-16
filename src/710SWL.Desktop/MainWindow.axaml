@@ -1,0 +1,443 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Swl710.Desktop.MainWindow"
+        Title="710 SWL // HF Broadcast Schedule &amp; CAT Monitor"
+        Icon="avares://710SWL/Assets/710SWL.ico"
+        Width="1200" Height="790" MinWidth="980" MinHeight="640"
+        Background="#000000" Foreground="#F8FCF8"
+        KeyDown="Window_KeyDown">
+
+    <Grid>
+        <Grid Margin="10" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
+
+            <!-- ROW 0: FT-710 TOP S-METER + VFO-A / VFO-B DISPLAY PANEL -->
+            <Border Grid.Row="0" Background="#000000" BorderBrush="#262626" BorderThickness="1" Padding="10,6,14,6">
+                <Grid ColumnDefinitions="315,Auto,*">
+
+                    <!-- Column 0: Authentic FT-710 Arc S1-S9 +60dB Meter -->
+                    <Canvas Grid.Column="0" Width="305" Height="112" ClipToBounds="True" VerticalAlignment="Center">
+                        <Path Stroke="#F8FCF8" StrokeThickness="2.4" Data="M 54,87 A 164,164 0 0 1 153,56"/>
+                        <Path Stroke="#6064F8" StrokeThickness="2.8" Data="M 153,56 A 164,164 0 0 1 246,87"/>
+
+                        <Line StartPoint="66,79"  EndPoint="61,72"  Stroke="#F8FCF8" StrokeThickness="1.6"/>
+                        <Line StartPoint="86,69"  EndPoint="83,61"  Stroke="#F8FCF8" StrokeThickness="1.6"/>
+                        <Line StartPoint="108,61" EndPoint="105,53" Stroke="#F8FCF8" StrokeThickness="1.6"/>
+                        <Line StartPoint="130,57" EndPoint="129,49" Stroke="#F8FCF8" StrokeThickness="1.6"/>
+                        <Line StartPoint="153,56" EndPoint="153,47" Stroke="#F8FCF8" StrokeThickness="2.2"/>
+                        <Line StartPoint="187,60" EndPoint="189,52" Stroke="#6064F8" StrokeThickness="2.0"/>
+                        <Line StartPoint="219,71" EndPoint="223,63" Stroke="#6064F8" StrokeThickness="2.0"/>
+                        <Line StartPoint="246,87" EndPoint="251,80" Stroke="#6064F8" StrokeThickness="2.0"/>
+
+                        <TextBlock Canvas.Left="14"  Canvas.Top="44" Text="S"   Foreground="#F8FCF8" FontWeight="Bold" FontSize="20" FontStyle="Italic"/>
+                        <TextBlock Canvas.Left="50"  Canvas.Top="48" Text="1"   Foreground="#F8FCF8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+                        <TextBlock Canvas.Left="75"  Canvas.Top="38" Text="3"   Foreground="#F8FCF8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+                        <TextBlock Canvas.Left="100" Canvas.Top="31" Text="5"   Foreground="#F8FCF8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+                        <TextBlock Canvas.Left="125" Canvas.Top="27" Text="7"   Foreground="#F8FCF8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+                        <TextBlock Canvas.Left="149" Canvas.Top="26" Text="9"   Foreground="#F8FCF8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+                        <TextBlock Canvas.Left="176" Canvas.Top="30" Text="+20" Foreground="#6064F8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+                        <TextBlock Canvas.Left="213" Canvas.Top="40" Text="+40" Foreground="#6064F8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+                        <TextBlock Canvas.Left="256" Canvas.Top="34" Text="dB"  Foreground="#6064F8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+                        <TextBlock Canvas.Left="246" Canvas.Top="54" Text="+60" Foreground="#6064F8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+
+                        <Border Canvas.Left="10" Canvas.Top="80" Background="#080408" BorderBrush="#808080" BorderThickness="1" CornerRadius="3" Padding="7,2">
+                            <TextBlock x:Name="SMeterDigitalText" Text="S0" Foreground="#F88000" FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="13" FontWeight="Bold"/>
+                        </Border>
+
+                        <!-- Needle rotated around pivot (150, 220) -->
+                        <Line x:Name="SMeterNeedle" StartPoint="150,220" EndPoint="150,42"
+                              Stroke="#F81818" StrokeThickness="3.4" StrokeLineCap="Round"
+                              RenderTransformOrigin="0,0"/>
+                    </Canvas>
+
+                    <!-- Column 1: VFO-A & VFO-B Mode Badges -->
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0,18,0">
+                        <Border Background="#303030" BorderBrush="#464646" BorderThickness="1" CornerRadius="4" Padding="4,2,4,4" Margin="0,0,0,8">
+                            <StackPanel>
+                                <TextBlock x:Name="VfoALabelText" Text="VFO-A" Foreground="#F8FCF8" FontWeight="Bold" FontStyle="Italic" FontSize="14" HorizontalAlignment="Center" Margin="0,0,0,2"/>
+                                <Border x:Name="VfoAModeBorder" Background="{StaticResource Ft710BlueBadgeBrush}" CornerRadius="3" Width="88" Padding="0,2">
+                                    <TextBlock x:Name="ModeBadgeText" Text="USB" Foreground="#F8FCF8" FontWeight="Bold" FontSize="17" HorizontalAlignment="Center"/>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel>
+                            <TextBlock x:Name="VfoBLabelText" Text="VFO-B" Foreground="#808080" FontWeight="Bold" FontStyle="Italic" FontSize="13" HorizontalAlignment="Center" Margin="0,0,0,2"/>
+                            <Border x:Name="VfoBModeBorder" Background="#323696" CornerRadius="3" Width="88" Padding="0,1">
+                                <TextBlock x:Name="VfoBModeText" Text="USB" Foreground="#D8DCF8" FontWeight="Bold" FontSize="15" HorizontalAlignment="Center"/>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Column 2: Slanted Geometric Digital Frequency Readout -->
+                    <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Grid HorizontalAlignment="Right" Margin="0,0,4,0">
+                            <!-- Interactive Scroll-Wheel Digits -->
+                            <StackPanel x:Name="FreqDigitsPanel" Orientation="Horizontal" HorizontalAlignment="Right"
+                                        DoubleTapped="FreqDigitsPanel_DoubleTapped">
+                                <Border Background="#181828" BorderBrush="#6064F8" BorderThickness="1" CornerRadius="3" Padding="6,2" VerticalAlignment="Center" Margin="0,0,12,0"
+                                        Cursor="Hand" ToolTip.Tip="Click to type a frequency (or press F)" PointerPressed="DirectFreqOpen_PointerPressed">
+                                    <TextBlock x:Name="ActiveVfoTagText" Text="VFO-A" Foreground="#6064F8" FontWeight="Bold" FontStyle="Italic" FontSize="13"/>
+                                </Border>
+                                <Border Classes="freq-digit-border" Tag="10000000" ToolTip.Tip="Scroll wheel: ±10 MHz (Double-click to type)" PointerWheelChanged="FreqDigit_PointerWheelChanged">
+                                    <TextBlock x:Name="Digit10MHz" Text="1" Classes="freq-digit"/>
+                                </Border>
+                                <Border Classes="freq-digit-border" Tag="1000000" ToolTip.Tip="Scroll wheel: ±1 MHz (Double-click to type)" PointerWheelChanged="FreqDigit_PointerWheelChanged">
+                                    <TextBlock x:Name="Digit1MHz" Text="4" Classes="freq-digit"/>
+                                </Border>
+                                <TextBlock Text="." Classes="freq-dot"/>
+                                <Border Classes="freq-digit-border" Tag="100000" ToolTip.Tip="Scroll wheel: ±100 kHz (Double-click to type)" PointerWheelChanged="FreqDigit_PointerWheelChanged">
+                                    <TextBlock x:Name="Digit100kHz" Text="0" Classes="freq-digit"/>
+                                </Border>
+                                <Border Classes="freq-digit-border" Tag="10000" ToolTip.Tip="Scroll wheel: ±10 kHz (Double-click to type)" PointerWheelChanged="FreqDigit_PointerWheelChanged">
+                                    <TextBlock x:Name="Digit10kHz" Text="7" Classes="freq-digit"/>
+                                </Border>
+                                <Border Classes="freq-digit-border" Tag="1000" ToolTip.Tip="Scroll wheel: ±1 kHz (Double-click to type)" PointerWheelChanged="FreqDigit_PointerWheelChanged">
+                                    <TextBlock x:Name="Digit1kHz" Text="4" Classes="freq-digit"/>
+                                </Border>
+                                <TextBlock Text="." Classes="freq-dot"/>
+                                <Border Classes="freq-digit-border" Tag="100" ToolTip.Tip="Scroll wheel: ±100 Hz (Double-click to type)" PointerWheelChanged="FreqDigit_PointerWheelChanged">
+                                    <TextBlock x:Name="Digit100Hz" Text="0" Classes="freq-digit"/>
+                                </Border>
+                                <Border Classes="freq-digit-border" Tag="10" ToolTip.Tip="Scroll wheel: ±10 Hz (Double-click to type)" PointerWheelChanged="FreqDigit_PointerWheelChanged">
+                                    <TextBlock x:Name="Digit10Hz" Text="0" Classes="freq-digit"/>
+                                </Border>
+                                <Border Classes="freq-digit-border" Tag="1" ToolTip.Tip="Scroll wheel: ±1 Hz (Double-click to type)" PointerWheelChanged="FreqDigit_PointerWheelChanged">
+                                    <TextBlock x:Name="Digit1Hz" Text="0" Classes="freq-digit"/>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Inline Direct Frequency Entry Bar -->
+                            <Border x:Name="DirectFreqPanel" IsVisible="False" Background="#0D0C18" BorderBrush="#6064F8" BorderThickness="1.5" CornerRadius="4" Padding="10,6" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
+                                    <TextBlock Text="ENTER FREQ:" Foreground="#F88000" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="DirectFreqBox" Width="210" Background="#000000" Foreground="#F8FCF8" CaretBrush="#F88000"
+                                             BorderBrush="#6064F8" BorderThickness="1" FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="20" FontWeight="Bold"
+                                             Padding="8,3" TextAlignment="Right"
+                                             ToolTip.Tip="Type kHz (e.g. 9420) or MHz (e.g. 9.420 or 7.355.000), then press Enter"
+                                             KeyDown="DirectFreqBox_KeyDown"/>
+                                    <Button Content="TUNE" Classes="ft-soft" Padding="12,5" FontSize="13" BorderBrush="#6064F8" Click="DirectFreqApplyBtn_Click"/>
+                                    <Button Content="✕" Classes="ft-mini" Padding="9,5" FontSize="13" ToolTip.Tip="Cancel (Esc)" Click="DirectFreqCancelBtn_Click"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0" Spacing="6">
+                            <TextBlock x:Name="SubVfoTagText" Text="VFO-B" Foreground="#808080" FontWeight="Bold" FontStyle="Italic" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="VfoBFreqText" Text="14.231.000" Foreground="#808080" FontFamily="{StaticResource Ft710FreqFont}" FontSize="24" VerticalAlignment="Center" Margin="0,0,6,0">
+                                <TextBlock.RenderTransform>
+                                    <TransformGroup>
+                                        <ScaleTransform ScaleX="1.06" ScaleY="1.0"/>
+                                        <SkewTransform AngleX="-12"/>
+                                    </TransformGroup>
+                                </TextBlock.RenderTransform>
+                            </TextBlock>
+
+                            <Button x:Name="DirectFreqBtn" Content="FREQ" ToolTip.Tip="Type a frequency directly in kHz or MHz (Shortcut: F)"
+                                    Classes="ft-soft" Padding="10,4" FontSize="12.5" BorderBrush="#F88000" Click="DirectFreqBtn_Click"/>
+
+                            <Button x:Name="SwapVfoBtn" Content="A/B SWAP" ToolTip.Tip="Switch Active VFO-A / VFO-B on FT-710 (CAT: SV;)"
+                                    Classes="ft-soft" Padding="12,4" FontSize="12.5" BorderBrush="#6064F8" Click="SwapVfoBtn_Click"/>
+
+                            <Border Background="#080408" BorderBrush="#808080" BorderThickness="1.2" CornerRadius="4" Padding="9,3" VerticalAlignment="Center">
+                                <TextBlock x:Name="UtcClockText" Text="MON 00:00:00Z" Foreground="#F88000" FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="13.5" FontWeight="Bold"/>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ROW 1: FT-710 RX CONTROLS + BAND & MODE QUICK-KEY DECK -->
+            <Border Grid.Row="1" Background="#0D0C0A" BorderBrush="#383838" BorderThickness="1" CornerRadius="4" Padding="8,5" Margin="0,6,0,6">
+                <Grid RowDefinitions="Auto,Auto,Auto">
+
+                    <!-- Line 0: RX Controls -->
+                    <Grid Grid.Row="0" ColumnDefinitions="48,*" Margin="0,0,0,5">
+                        <TextBlock Grid.Column="0" Text="RX" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                        <UniformGrid Grid.Column="1" Rows="1">
+                            <Button x:Name="RxAttBtn" Classes="ft-mini" Padding="6,4" ToolTip.Tip="Cycle FT-710 RF Attenuator: OFF → 6 dB → 12 dB → 18 dB (CAT: RA0)" Click="RxAttBtn_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="ATT  " Foreground="#F88000" FontWeight="Bold"/>
+                                    <TextBlock x:Name="RxAttValueText" Text="OFF" Foreground="#F8FCF8" FontWeight="Bold"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="RxIpoBtn" Classes="ft-mini" Padding="6,4" ToolTip.Tip="Cycle FT-710 Preamp / IPO: IPO → AMP1 → AMP2 (CAT: PA0)" Click="RxIpoBtn_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="IPO  " Foreground="#F88000" FontWeight="Bold"/>
+                                    <TextBlock x:Name="RxIpoValueText" Text="IPO" Foreground="#F8FCF8" FontWeight="Bold"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="RxNbBtn" Classes="ft-mini" Padding="6,4" ToolTip.Tip="Toggle FT-710 Noise Blanker ON / OFF (CAT: NB0)" Click="RxNbBtn_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="NB  " Foreground="#F88000" FontWeight="Bold"/>
+                                    <TextBlock x:Name="RxNbValueText" Text="OFF" Foreground="#F8FCF8" FontWeight="Bold"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="RxNrBtn" Classes="ft-mini" Padding="6,4" ToolTip.Tip="Toggle FT-710 Digital Noise Reduction ON / OFF (CAT: NR0)" Click="RxNrBtn_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="DNR  " Foreground="#F88000" FontWeight="Bold"/>
+                                    <TextBlock x:Name="RxNrValueText" Text="OFF" Foreground="#F8FCF8" FontWeight="Bold"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="RxAgcBtn" Classes="ft-mini" Padding="6,4" ToolTip.Tip="Cycle FT-710 AGC: AUTO → FAST → MID → SLOW → OFF (CAT: GT0)" Click="RxAgcBtn_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="AGC  " Foreground="#F88000" FontWeight="Bold"/>
+                                    <TextBlock x:Name="RxAgcValueText" Text="AUTO" Foreground="#F8FCF8" FontWeight="Bold"/>
+                                </StackPanel>
+                            </Button>
+                        </UniformGrid>
+                    </Grid>
+
+                    <!-- Line 1: Band Buttons Row (populated dynamically from Ft710Protocol) -->
+                    <Grid Grid.Row="1" ColumnDefinitions="48,Auto,*" Margin="0,0,0,5">
+                        <TextBlock Grid.Column="0" Text="BAND" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,8,0">
+                            <Button x:Name="BandBankSwlBtn" Content="SWL" Classes="ft-mini" Width="46" ToolTip.Tip="Show Shortwave Broadcast (SWL) band buttons" Click="BandBankSwlBtn_Click"/>
+                            <Button x:Name="BandBankHamBtn" Content="HAM" Classes="ft-mini" Width="46" ToolTip.Tip="Show FT-710 Amateur (HAM) band buttons" Click="BandBankHamBtn_Click"/>
+                        </StackPanel>
+                        <UniformGrid x:Name="SwlBandsPanel" Grid.Column="2" Rows="1"/>
+                        <UniformGrid x:Name="HamBandsPanel" Grid.Column="2" Rows="1" IsVisible="False"/>
+                    </Grid>
+
+                    <!-- Line 2: Mode Buttons Row (populated dynamically from Ft710Protocol) -->
+                    <Grid Grid.Row="2" ColumnDefinitions="48,*">
+                        <TextBlock Grid.Column="0" Text="MODE" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                        <UniformGrid x:Name="ModeButtonsPanel" Grid.Column="1" Rows="1"/>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- ROW 2: SCHEDULE / FAVORITES / SEARCH / FULL-BAND TOOLBAR -->
+            <Border Grid.Row="2" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" CornerRadius="4" Padding="8,4" Margin="0,0,0,5">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="TabScheduleBtn" Content="SCHEDULE" Classes="ft-mini" Padding="10,4" ToolTip.Tip="Show active broadcast schedule list" Click="TabScheduleBtn_Click"/>
+                        <Button x:Name="TabFavoritesBtn" Content="★ FAVORITES" Classes="ft-mini" Padding="10,4" ToolTip.Tip="Show your saved favorite stations" Click="TabFavoritesBtn_Click"/>
+                        <Button x:Name="AddFavoriteBtn" Content="★ SAVE" Classes="ft-mini" Padding="9,4" Margin="8,0,2,0" ToolTip.Tip="Save selected station or current VFO frequency to Favorites" Click="AddFavoriteBtn_Click"/>
+                        <Button x:Name="RemoveFavoriteBtn" Content="REMOVE" Classes="ft-mini" Padding="9,4" IsVisible="False" ToolTip.Tip="Remove selected favorite from list" Click="RemoveFavoriteBtn_Click"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+                        <TextBlock Text="SEARCH:" Foreground="#F88000" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center"/>
+                        <TextBox x:Name="SearchBox" Width="280" Background="#000000" Foreground="#F8FCF8" CaretBrush="#F88000"
+                                 BorderBrush="#464646" BorderThickness="1" FontSize="12.5" Padding="6,3"
+                                 PlaceholderText="Station, language, country, or kHz"
+                                 ToolTip.Tip="Filter by station name, language (e.g. EN), country, target area, or frequency"
+                                 TextChanged="SearchBox_TextChanged"/>
+                        <Button x:Name="ClearSearchBtn" Content="✕" Classes="ft-mini" Padding="7,3" ToolTip.Tip="Clear search filter" Click="ClearSearchBtn_Click"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
+                        <Button x:Name="FullBandBtn" Content="FULL BAND" Classes="ft-mini" Padding="10,4"
+                                ToolTip.Tip="Show all active stations across the entire current band" Click="FullBandBtn_Click"/>
+                        <TextBlock x:Name="StationCountText" Text="0 stations" Foreground="#6064F8" FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ROW 3: ACTIVE STATIONS TABLE & FAVORITES TABLE -->
+            <Border Grid.Row="3" Background="#000000" BorderBrush="#2E2E2E" BorderThickness="1">
+                <Grid>
+                    <DataGrid x:Name="StationsGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                              SelectionMode="Single" CanUserReorderColumns="False" CanUserResizeColumns="True"
+                              GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#222222"
+                              Background="#000000" Foreground="#F8FCF8" BorderThickness="0"
+                              SelectionChanged="StationsGrid_SelectionChanged"
+                              DoubleTapped="StationsGrid_DoubleTapped">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="FREQ (kHz)" Binding="{Binding FrequencyDisplay}" Width="86"/>
+                            <DataGridTextColumn Header="UTC" Binding="{Binding TimeWindow}" Width="88"/>
+                            <DataGridTextColumn Header="DAYS" Binding="{Binding Days}" Width="64"/>
+                            <DataGridTextColumn Header="STATION / BROADCASTER" Binding="{Binding StationName}" Width="215"/>
+                            <DataGridTextColumn Header="LANG" Binding="{Binding Language}" Width="58"/>
+                            <DataGridTextColumn Header="PWR" Binding="{Binding PowerKw}" Width="56"/>
+                            <DataGridTextColumn Header="AZI" Binding="{Binding Azimuth}" Width="48"/>
+                            <DataGridTextColumn Header="DIST (mi)" Binding="{Binding DistanceDisplay}" Width="76"/>
+                            <DataGridTextColumn Header="BEAM" Binding="{Binding BearingDisplay}" Width="58"/>
+                            <DataGridTextColumn Header="TARGET" Binding="{Binding TargetArea}" Width="66"/>
+                            <DataGridTextColumn Header="SITE / COUNTRY" Binding="{Binding TransmitterSite}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <DataGrid x:Name="FavoritesGrid" IsVisible="False" AutoGenerateColumns="False" IsReadOnly="True"
+                              SelectionMode="Single" CanUserReorderColumns="False" CanUserResizeColumns="True"
+                              GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#222222"
+                              Background="#000000" Foreground="#F8FCF8" BorderThickness="0"
+                              SelectionChanged="FavoritesGrid_SelectionChanged"
+                              DoubleTapped="FavoritesGrid_DoubleTapped">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="FREQ (kHz)" Binding="{Binding FrequencyDisplay}" Width="105"/>
+                            <DataGridTextColumn Header="MODE" Binding="{Binding Mode}" Width="80"/>
+                            <DataGridTextColumn Header="FAVORITE STATION / BOOKMARK" Binding="{Binding Name}" Width="320"/>
+                            <DataGridTextColumn Header="NOTES" Binding="{Binding Notes}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </Border>
+
+            <!-- ROW 4: SELECTED STATION DETAIL STRIP -->
+            <Border Grid.Row="4" Background="{StaticResource Ft710TileBrush}" BorderBrush="#383838" BorderThickness="1" CornerRadius="4" Padding="10,5" Margin="0,6,0,0">
+                <Grid ColumnDefinitions="260,*">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="CIRAF ZONES: " Foreground="#F88000" FontWeight="Bold" FontSize="12"/>
+                        <TextBlock x:Name="DetailCirafText" Text="—" Foreground="#F8FCF8" FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="12" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="REMARKS / NOTES: " Foreground="#F88000" FontWeight="Bold" FontSize="12"/>
+                        <TextBlock x:Name="DetailRemarksText" Text="Select a station row to inspect remarks, notes, and reception zones."
+                                   Foreground="#CCCCCC" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ROW 5: UNIFIED FT-710 BOTTOM STATUS & SETTINGS FOOTER BAR -->
+            <Border Grid.Row="5" Background="#0D0C0A" BorderBrush="#383838" BorderThickness="1" CornerRadius="4" Padding="8,5" Margin="0,6,0,0">
+                <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto">
+                    <Button Grid.Column="0" Classes="ft-mini" Padding="8,4" Margin="0,0,6,0"
+                            ToolTip.Tip="Click to connect or disconnect CAT" Click="ConnectBtn_Click">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="7">
+                            <Ellipse x:Name="CatLed" Width="9" Height="9" Fill="#555555"/>
+                            <TextBlock x:Name="CatBadgeText" Text="CAT STANDBY" Foreground="#F80000" FontWeight="Bold" FontSize="11.5"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Border x:Name="DbSourceBorder" Grid.Column="1" Background="#121438" BorderBrush="#6064F8" BorderThickness="1" CornerRadius="3" Padding="7,2" VerticalAlignment="Center" Margin="0,0,6,0"
+                            Cursor="Hand" ToolTip.Tip="Click to switch between EiBi and ILGRadio" PointerPressed="DbSourceBadge_PointerPressed">
+                        <TextBlock x:Name="DbSourceText" Text="SOURCE: EIBI" Foreground="#6064F8" FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace" FontWeight="Bold" FontSize="11.5"/>
+                    </Border>
+
+                    <Button x:Name="QuickSpanBtn" Grid.Column="2" Content="SPAN: ±0 kHz" Classes="ft-mini" Padding="8,4" Margin="0,0,6,0"
+                            ToolTip.Tip="Click to cycle frequency span (±0, ±5, ±10, ±25 kHz)" Click="QuickSpanBtn_Click"/>
+
+                    <Button x:Name="QuickAllHoursBtn" Grid.Column="3" Content="UTC: LIVE" Classes="ft-mini" Padding="8,4" Margin="0,0,8,0"
+                            ToolTip.Tip="Click to toggle between live UTC broadcasts and ALL HOURS &amp; DAYS" Click="QuickAllHoursBtn_Click"/>
+
+                    <TextBlock x:Name="QthHeaderText" Grid.Column="4" Text="QTH: FM18 (38.50°N, 77.00°W)"
+                               Foreground="#6064F8" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,10,0"/>
+
+                    <Border Grid.Column="5" BorderBrush="#2E2E2E" BorderThickness="1,0,0,0" Padding="10,0,8,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="StatusText" Text="Ready." Foreground="#D0D0D0" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </Border>
+
+                    <Button x:Name="AppUpdateBadgeBtn" Grid.Column="6" Content="UPDATE" IsVisible="False"
+                            Classes="ft-mini ft-amber" Padding="10,4" Margin="0,0,6,0"
+                            ToolTip.Tip="A newer version of 710 SWL is available — click to review and install"
+                            Click="AppUpdateBadgeBtn_Click"/>
+
+                    <Button x:Name="SettingsToggleBtn" Grid.Column="7" Content="SETTINGS ☰"
+                            Classes="ft-soft" Padding="14,5" FontSize="12.5" BorderBrush="#6064F8"
+                            ToolTip.Tip="Open Settings panel (CAT, Schedule, Span, Grid, Updates, About)"
+                            Click="SettingsToggleBtn_Click"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- SLIDE-OUT SETTINGS PANEL OVERLAY -->
+        <Grid x:Name="SettingsOverlay" IsVisible="False" ZIndex="10">
+            <Border Background="#88000000" PointerPressed="SettingsBackdrop_PointerPressed"/>
+
+            <Border x:Name="SettingsDrawer" Width="365" HorizontalAlignment="Right"
+                    Background="#0B0A08" BorderBrush="#6064F8" BorderThickness="2,0,0,0" Padding="14">
+                <DockPanel LastChildFill="True">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBlock Text="SETTINGS" Foreground="#F88000" FontWeight="Bold" FontSize="17" VerticalAlignment="Center" DockPanel.Dock="Left"/>
+                        <Button x:Name="CloseSettingsBtn" Content="CLOSE ✕" DockPanel.Dock="Right"
+                                Classes="ft-mini" Padding="10,4" FontSize="11.5"
+                                ToolTip.Tip="Close Settings panel (Esc)" Click="CloseSettingsBtn_Click"/>
+                    </DockPanel>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="10">
+                            <!-- Section 1: CAT Connection -->
+                            <Border Background="{StaticResource Ft710TileBrush}" BorderBrush="#3E3E3E" BorderThickness="1" CornerRadius="4" Padding="12,10">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="CAT CONNECTION" Foreground="#F88000" FontWeight="Bold" FontSize="13"/>
+                                    <Grid ColumnDefinitions="92,*">
+                                        <TextBlock Grid.Column="0" Text="CAT PORT" Foreground="#D0D0D0" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                                        <ComboBox x:Name="PortCombo" Grid.Column="1" HorizontalAlignment="Stretch"/>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="92,*">
+                                        <TextBlock Grid.Column="0" Text="CAT RATE" Foreground="#D0D0D0" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                                        <ComboBox x:Name="BaudCombo" Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="0">
+                                            <ComboBoxItem Content="38400"/>
+                                            <ComboBoxItem Content="115200"/>
+                                            <ComboBoxItem Content="19200"/>
+                                            <ComboBoxItem Content="9600"/>
+                                        </ComboBox>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,0">
+                                        <Button x:Name="ConnectBtn" Grid.Column="0" Content="CONNECT CAT" Classes="ft-soft" Padding="10,6" Margin="0,0,6,0" Click="ConnectBtn_Click"/>
+                                        <Button x:Name="RefreshPortsBtn" Grid.Column="1" Content="SCAN PORTS" Classes="ft-soft" Padding="10,6" Click="RefreshPortsBtn_Click"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Section 2: Schedule Database -->
+                            <Border Background="{StaticResource Ft710TileBrush}" BorderBrush="#3E3E3E" BorderThickness="1" CornerRadius="4" Padding="12,10">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="SCHEDULE DATABASE" Foreground="#F88000" FontWeight="Bold" FontSize="13"/>
+                                    <Grid ColumnDefinitions="*,*">
+                                        <Button x:Name="UseEibiBtn" Grid.Column="0" Content="EIBI (BUILT-IN)" Classes="ft-soft" Padding="8,6" FontSize="12" Margin="0,0,4,0" Click="UseEibiBtn_Click"/>
+                                        <Button x:Name="UseIlgBtn" Grid.Column="1" Content="ILGRADIO" Classes="ft-soft" Padding="8,6" FontSize="12" Margin="4,0,0,0" Click="UseIlgBtn_Click"/>
+                                    </Grid>
+                                    <TextBlock x:Name="IlgFilePathText" Text="ILGRadio file: None linked" Foreground="#A8A8A8" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+                                    <Grid ColumnDefinitions="*,*">
+                                        <Button x:Name="UpdateEibiBtn" Grid.Column="0" Content="UPDATE EIBI" Classes="ft-soft" Padding="8,6" FontSize="12" Margin="0,0,4,0" Click="UpdateEibiBtn_Click"/>
+                                        <Button x:Name="UpdateIlgBtn" Grid.Column="1" Content="UPDATE ILG" Classes="ft-soft" Padding="8,6" FontSize="12" Margin="4,0,0,0" Click="UpdateIlgBtn_Click"/>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,*">
+                                        <Button x:Name="IlgLoginBtn" Grid.Column="0" Content="ILG LOGIN..." Classes="ft-soft" Padding="8,6" FontSize="12" Margin="0,0,4,0" Click="IlgLoginBtn_Click"/>
+                                        <Button x:Name="BrowseIlgBtn" Grid.Column="1" Content="LOAD ILG FILE..." Classes="ft-soft" Padding="8,6" FontSize="12" Margin="4,0,0,0" Click="LoadFileBtn_Click"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Section 3: Filter & Station QTH -->
+                            <Border Background="{StaticResource Ft710TileBrush}" BorderBrush="#3E3E3E" BorderThickness="1" CornerRadius="4" Padding="12,10">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="FILTER &amp; STATION QTH" Foreground="#F88000" FontWeight="Bold" FontSize="13"/>
+                                    <Grid ColumnDefinitions="92,*">
+                                        <TextBlock Grid.Column="0" Text="SPAN (± kHz)" Foreground="#D0D0D0" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                                        <ComboBox x:Name="ToleranceCombo" Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="FilterCriteria_Changed">
+                                            <ComboBoxItem Content="0 kHz" Tag="0"/>
+                                            <ComboBoxItem Content="5 kHz" Tag="5"/>
+                                            <ComboBoxItem Content="10 kHz" Tag="10"/>
+                                            <ComboBoxItem Content="25 kHz" Tag="25"/>
+                                        </ComboBox>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="92,*">
+                                        <TextBlock Grid.Column="0" Text="MY GRID" Foreground="#D0D0D0" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="GridSquareBox" Grid.Column="1" Text="FM18" MaxLength="8"
+                                                 Background="#080408" Foreground="#F8FCF8" CaretBrush="#F8FCF8"
+                                                 BorderBrush="#6064F8" BorderThickness="1"
+                                                 FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="14" FontWeight="Bold"
+                                                 TextAlignment="Center" Padding="4,3"
+                                                 ToolTip.Tip="Enter 4-, 6-, or 8-character Maidenhead grid square (e.g. FM18 or FM18aa)"
+                                                 TextChanged="GridSquareBox_TextChanged"/>
+                                    </Grid>
+                                    <CheckBox x:Name="IgnoreTimeCheck" Content="ALL HOURS &amp; DAYS (Ignore UTC Filter)" Foreground="#F8FCF8" FontWeight="Bold" FontSize="12"
+                                              IsCheckedChanged="FilterCriteria_Changed"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Section 4: App Updates & About -->
+                            <Border Background="{StaticResource Ft710TileBrush}" BorderBrush="#3E3E3E" BorderThickness="1" CornerRadius="4" Padding="12,10">
+                                <StackPanel Spacing="8">
+                                    <DockPanel>
+                                        <TextBlock Text="APP UPDATES &amp; ABOUT" Foreground="#F88000" FontWeight="Bold" FontSize="13" VerticalAlignment="Center" DockPanel.Dock="Left"/>
+                                        <TextBlock x:Name="AppVersionModeText" Text="v2.0.0" Foreground="#9A9A9A" FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="11.5" VerticalAlignment="Center" DockPanel.Dock="Right"/>
+                                    </DockPanel>
+                                    <CheckBox x:Name="AppAutoUpdateCheck" Content="Check for app updates on startup" Foreground="#F8FCF8" FontWeight="Bold" FontSize="12"
+                                              IsChecked="True" IsCheckedChanged="AppAutoUpdateCheck_Changed"/>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Button x:Name="CheckAppUpdateBtn" Grid.Column="0" Content="CHECK FOR UPDATES" Classes="ft-soft" Padding="10,7" FontSize="12.5" Margin="0,0,6,0" Click="CheckAppUpdateBtn_Click"/>
+                                        <Button x:Name="AboutBtn" Grid.Column="1" Content="ABOUT" Classes="ft-soft" Padding="12,7" FontSize="12.5" Click="AboutBtn_Click"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
