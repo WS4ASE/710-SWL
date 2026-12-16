@@ -1,4 +1,4 @@
-# 710 SWL (v1.1.0)
+# 710 SWL (v1.2.0)
 
 An unofficial Windows desktop HF broadcast schedule and CAT monitor for the Yaesu FT-710 transceiver.
 
@@ -12,7 +12,7 @@ An unofficial Windows desktop HF broadcast schedule and CAT monitor for the Yaes
 - Mouse-wheel per-digit tuning (`10 MHz` to `1 Hz`), direct keyboard frequency entry (`FREQ` button or press `F`), `SWL`/`HAM` band buttons, and 14 FT-710 mode buttons
 - Quick FT-710 receiver CAT controls (`ATT`, `IPO/AMP`, `NB`, `DNR`, `AGC`) synced bi-directionally with the radio
 - Live station `SEARCH`, `FULL BAND` active station browser, and persistent `★ FAVORITES` bookmarks
-- Instant toggle between built-in/auto-updated EiBi schedules and user-supplied ILGRadio files (`ilgadata.csv` / `.dbf`)
+- Instant toggle between built-in/auto-updated EiBi schedules and ILGRadio databases (`.csv`, `.txt`, `.dbf`, or `.zip`), including one-click authenticated **ILGRadio Auto-Download** (`A`/`B`/`N` editions with Windows DPAPI-encrypted credentials)
 - Slide-out `SETTINGS ☰` drawer with quick `SPAN` and `UTC: LIVE / ALL HOURS` toggles on the bottom status bar
 - Great-circle distance (miles) and short-path beam heading from your Maidenhead grid square
 - Double-click any schedule station or favorite to tune the active VFO
