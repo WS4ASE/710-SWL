@@ -101,21 +101,70 @@ namespace FT710Monitor
             string code = (raw ?? "").Trim();
             if (string.IsNullOrEmpty(code)) return "";
 
-            return code.ToUpperInvariant() switch
+            // Handle slash-separated multi-targets like "nEU/neAT", "EU/AF/ME", "c/seAS"
+            if (code.Contains('/'))
+            {
+                var parts = code.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (parts.Length > 1)
+                {
+                    var formatted = new List<string>(parts.Length);
+                    foreach (string part in parts)
+                    {
+                        // Shorthand prefix before slash like "c/seAS" -> "Central" + "Southeast Asia"
+                        string? dirOnly = FormatDirectionWord(part);
+                        formatted.Add(dirOnly ?? FormatSingleTargetCode(part));
+                    }
+                    return string.Join(" / ", formatted);
+                }
+            }
+
+            return FormatSingleTargetCode(code);
+        }
+
+        private static string FormatSingleTargetCode(string code)
+        {
+            // Parenthesized country/region like "(CHNe  )" or "(CHN   )" or "(USA)"
+            if (code.StartsWith('(') && code.EndsWith(')'))
+            {
+                string inner = code[1..^1].Trim();
+                if (!string.IsNullOrEmpty(inner))
+                {
+                    // Check for trailing lowercase direction like "CHNe" or "CHNsw"
+                    string countryPart = inner;
+                    string? subDir = null;
+                    if (inner.Length > 3 && char.IsLower(inner[^1]))
+                    {
+                        int splitAt = inner.Length - 1;
+                        while (splitAt > 0 && char.IsLower(inner[splitAt - 1]))
+                            splitAt--;
+                        countryPart = inner[..splitAt];
+                        subDir = FormatDirectionWord(inner[splitAt..]);
+                    }
+
+                    string? resolved = TryResolveCountryName(countryPart);
+                    if (resolved != null)
+                        return subDir != null ? $"{resolved} ({subDir})" : resolved;
+                }
+            }
+
+            // Exact known EiBi / ILGRadio codes
+            string? exact = code.ToUpperInvariant() switch
             {
                 "AF" => "Africa",
                 "AM" => "Americas",
                 "AS" => "Asia",
+                "AT" => "Atlantic",
+                "AU" or "AUS" => "Australia",
+                "CA" or "CAM" => "Central America",
                 "CAR" => "Caribbean",
                 "CAU" => "Caucasus",
                 "CIS" => "Former USSR (CIS)",
                 "CNA" => "Central N. America",
                 "ENA" => "Eastern N. America",
                 "WNA" => "Western N. America",
-                "NAM" => "North America",
-                "CAM" => "Central America",
-                "SAM" => "South America",
-                "LAM" => "Latin America",
+                "NA" or "NAM" => "North America",
+                "SA" or "SAM" => "South America",
+                "LA" or "LAM" => "Latin America",
                 "EU" => "Europe",
                 "WEU" => "Western Europe",
                 "EEU" => "Eastern Europe",
@@ -124,10 +173,12 @@ namespace FT710Monitor
                 "CEU" => "Central Europe",
                 "SEE" => "Southeast Europe",
                 "FE" => "Far East",
-                "GLO" => "Global",
+                "GLO" or "WORLD" or "ALL" => "Global",
                 "IN" => "Indian Subcontinent",
+                "IO" => "Indian Ocean",
                 "ME" => "Middle East",
                 "OC" => "Oceania",
+                "PA" or "PAC" => "Pacific",
                 "SEA" => "Southeast Asia",
                 "SIB" => "Siberia",
                 "TIB" => "Tibet",
@@ -159,9 +210,75 @@ namespace FT710Monitor
                 "S" => "South",
                 "E" => "East",
                 "W" => "West",
-                _ => code
+                _ => null
             };
+            if (exact != null) return exact;
+
+            // Composable ILGRadio notation: [optional lowercase dir] + [2-letter UPPER region] + [optional lowercase sub-dir]
+            // Examples: "cAS", "nwME", "seEUse", "eAU", "neAT", "eNAe", "cNAs", "swSA"
+            var m = System.Text.RegularExpressions.Regex.Match(
+                code,
+                @"^(n|s|e|w|c|ne|nw|se|sw)?(NA|CA|SA|LA|EU|AF|ME|AS|AU|PA|AT|IO|OC|FE)(n|s|e|w|c|ne|nw|se|sw)?$");
+            if (m.Success)
+            {
+                string prefixDir = FormatDirectionAdjective(m.Groups[1].Value);
+                string region = m.Groups[2].Value switch
+                {
+                    "NA" => "North America",
+                    "CA" => "Central America",
+                    "SA" => "South America",
+                    "LA" => "Latin America",
+                    "EU" => "Europe",
+                    "AF" => "Africa",
+                    "ME" => "Middle East",
+                    "AS" => "Asia",
+                    "AU" => "Australia",
+                    "PA" => "Pacific",
+                    "AT" => "Atlantic",
+                    "IO" => "Indian Ocean",
+                    "OC" => "Oceania",
+                    "FE" => "Far East",
+                    _ => m.Groups[2].Value
+                };
+
+                if (!string.IsNullOrEmpty(prefixDir))
+                    return $"{prefixDir} {region}";
+
+                string suffixDir = FormatDirectionAdjective(m.Groups[3].Value);
+                return !string.IsNullOrEmpty(suffixDir) ? $"{suffixDir} {region}" : region;
+            }
+
+            // Fallback: ITU country code (e.g., "USA", "RUS", "CHN", "IND", "BRA")
+            return TryResolveCountryName(code) ?? code;
         }
+
+        private static string? FormatDirectionWord(string dir) => dir switch
+        {
+            "n" => "North",
+            "s" => "South",
+            "e" => "East",
+            "w" => "West",
+            "c" => "Central",
+            "ne" => "Northeast",
+            "nw" => "Northwest",
+            "se" => "Southeast",
+            "sw" => "Southwest",
+            _ => null
+        };
+
+        private static string FormatDirectionAdjective(string dir) => dir switch
+        {
+            "n" => "Northern",
+            "s" => "Southern",
+            "e" => "Eastern",
+            "w" => "Western",
+            "c" => "Central",
+            "ne" => "Northeast",
+            "nw" => "Northwest",
+            "se" => "Southeast",
+            "sw" => "Southwest",
+            _ => ""
+        };
 
         public string? GoogleMapsUrl
         {
@@ -197,7 +314,12 @@ namespace FT710Monitor
             string trimmed = s.TrimStart('/');
             string prefix = trimmed.Split(new[] { '-', ' ', ',' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? trimmed;
 
-            string? country = prefix.ToUpperInvariant() switch
+            return TryResolveCountryName(prefix) ?? s;
+        }
+
+        private static string? TryResolveCountryName(string code)
+        {
+            return code.ToUpperInvariant() switch
             {
                 "G" or "UK" or "GBR" => "United Kingdom",
                 "USA" or "US" => "United States",
@@ -269,8 +391,6 @@ namespace FT710Monitor
                 "BOT" or "BWA" => "Botswana",
                 _ => null
             };
-
-            return country ?? s;
         }
     }
 
