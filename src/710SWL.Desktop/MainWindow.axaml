@@ -72,45 +72,37 @@
       <!-- ROW 0: FT-710 TOP S-METER + DAY/TIME + ACTIVE VFO + FREQUENCY DISPLAY -->
       <Border Grid.Row="0" Background="#000000" BorderBrush="#262626" BorderThickness="1" Padding="10,6,14,6">
         <Grid ColumnDefinitions="315,*">
-          <!-- Column 0: S1-S9 +60dB Arc S-Meter + Day/UTC Clock -->
-          <StackPanel Grid.Column="0" VerticalAlignment="Center">
-            <Canvas Width="305" Height="112" ClipToBounds="True">
-              <Path Stroke="#F8FCF8" StrokeThickness="2.4" Data="M 54,87 A 164,164 0 0 1 153,56"/>
-              <Path Stroke="#6064F8" StrokeThickness="2.8" Data="M 153,56 A 164,164 0 0 1 246,87"/>
+          <!-- Column 0: S1-S9 +60dB Arc S-Meter -->
+          <Canvas Grid.Column="0" Width="305" Height="112" ClipToBounds="True" VerticalAlignment="Center">
+            <Path Stroke="#F8FCF8" StrokeThickness="2.4" Data="M 54,87 A 164,164 0 0 1 153,56"/>
+            <Path Stroke="#6064F8" StrokeThickness="2.8" Data="M 153,56 A 164,164 0 0 1 246,87"/>
 
-              <Line StartPoint="66,79" EndPoint="61,72" Stroke="#F8FCF8" StrokeThickness="1.6"/>
-              <Line StartPoint="86,69" EndPoint="83,61" Stroke="#F8FCF8" StrokeThickness="1.6"/>
-              <Line StartPoint="108,61" EndPoint="105,53" Stroke="#F8FCF8" StrokeThickness="1.6"/>
-              <Line StartPoint="130,57" EndPoint="129,49" Stroke="#F8FCF8" StrokeThickness="1.6"/>
-              <Line StartPoint="153,56" EndPoint="153,47" Stroke="#F8FCF8" StrokeThickness="2.2"/>
-              <Line StartPoint="187,60" EndPoint="189,52" Stroke="#6064F8" StrokeThickness="2.0"/>
-              <Line StartPoint="219,71" EndPoint="223,63" Stroke="#6064F8" StrokeThickness="2.0"/>
-              <Line StartPoint="246,87" EndPoint="251,80" Stroke="#6064F8" StrokeThickness="2.0"/>
+            <Line StartPoint="66,79" EndPoint="61,72" Stroke="#F8FCF8" StrokeThickness="1.6"/>
+            <Line StartPoint="86,69" EndPoint="83,61" Stroke="#F8FCF8" StrokeThickness="1.6"/>
+            <Line StartPoint="108,61" EndPoint="105,53" Stroke="#F8FCF8" StrokeThickness="1.6"/>
+            <Line StartPoint="130,57" EndPoint="129,49" Stroke="#F8FCF8" StrokeThickness="1.6"/>
+            <Line StartPoint="153,56" EndPoint="153,47" Stroke="#F8FCF8" StrokeThickness="2.2"/>
+            <Line StartPoint="187,60" EndPoint="189,52" Stroke="#6064F8" StrokeThickness="2.0"/>
+            <Line StartPoint="219,71" EndPoint="223,63" Stroke="#6064F8" StrokeThickness="2.0"/>
+            <Line StartPoint="246,87" EndPoint="251,80" Stroke="#6064F8" StrokeThickness="2.0"/>
 
-              <TextBlock Canvas.Left="14" Canvas.Top="44" Text="S" Foreground="#F8FCF8" FontWeight="Bold" FontSize="20" FontStyle="Italic"/>
-              <TextBlock Canvas.Left="50" Canvas.Top="48" Text="1" Foreground="#F8FCF8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
-              <TextBlock Canvas.Left="75" Canvas.Top="38" Text="3" Foreground="#F8FCF8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
-              <TextBlock Canvas.Left="100" Canvas.Top="31" Text="5" Foreground="#F8FCF8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
-              <TextBlock Canvas.Left="125" Canvas.Top="27" Text="7" Foreground="#F8FCF8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
-              <TextBlock Canvas.Left="149" Canvas.Top="26" Text="9" Foreground="#F8FCF8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
-              <TextBlock Canvas.Left="176" Canvas.Top="30" Text="+20" Foreground="#6064F8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
-              <TextBlock Canvas.Left="213" Canvas.Top="40" Text="+40" Foreground="#6064F8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
-              <TextBlock Canvas.Left="256" Canvas.Top="34" Text="dB" Foreground="#6064F8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
-              <TextBlock Canvas.Left="246" Canvas.Top="54" Text="+60" Foreground="#6064F8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+            <TextBlock Canvas.Left="14" Canvas.Top="44" Text="S" Foreground="#F8FCF8" FontWeight="Bold" FontSize="20" FontStyle="Italic"/>
+            <TextBlock Canvas.Left="50" Canvas.Top="48" Text="1" Foreground="#F8FCF8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+            <TextBlock Canvas.Left="75" Canvas.Top="38" Text="3" Foreground="#F8FCF8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+            <TextBlock Canvas.Left="100" Canvas.Top="31" Text="5" Foreground="#F8FCF8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+            <TextBlock Canvas.Left="125" Canvas.Top="27" Text="7" Foreground="#F8FCF8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+            <TextBlock Canvas.Left="149" Canvas.Top="26" Text="9" Foreground="#F8FCF8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+            <TextBlock Canvas.Left="176" Canvas.Top="30" Text="+20" Foreground="#6064F8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+            <TextBlock Canvas.Left="213" Canvas.Top="40" Text="+40" Foreground="#6064F8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+            <TextBlock Canvas.Left="256" Canvas.Top="34" Text="dB" Foreground="#6064F8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
+            <TextBlock Canvas.Left="246" Canvas.Top="54" Text="+60" Foreground="#6064F8" FontWeight="Bold" FontSize="14" FontStyle="Italic"/>
 
-              <Border Canvas.Left="10" Canvas.Top="80" Background="#080408" BorderBrush="#808080" BorderThickness="1" CornerRadius="3" Padding="7,2">
-                <TextBlock x:Name="SMeterDigitalText" Text="S0" Foreground="#F88000" FontFamily="Consolas, monospace" FontSize="13" FontWeight="Bold"/>
-              </Border>
-
-              <Line x:Name="SMeterNeedle" StartPoint="150,220" EndPoint="45,76" Stroke="#F81818" StrokeThickness="3.4"/>
-            </Canvas>
-
-            <Border Background="#080408" BorderBrush="#343434" BorderThickness="1" Padding="10,6"
-                    Margin="5,2,5,0" HorizontalAlignment="Stretch">
-              <TextBlock x:Name="UtcClockText" Text="MON 00:00:00Z" Foreground="#E4E4E4" FontFamily="Consolas, monospace"
-                         FontSize="19" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Border Canvas.Left="10" Canvas.Top="80" Background="#080408" BorderBrush="#808080" BorderThickness="1" CornerRadius="3" Padding="7,2">
+              <TextBlock x:Name="SMeterDigitalText" Text="S0" Foreground="#F88000" FontFamily="Consolas, monospace" FontSize="13" FontWeight="Bold"/>
             </Border>
-          </StackPanel>
+
+            <Line x:Name="SMeterNeedle" StartPoint="150,220" EndPoint="45,76" Stroke="#F81818" StrokeThickness="3.4"/>
+          </Canvas>
 
           <!-- Column 1: Active VFO + Frequency + Sub-VFO -->
           <Grid Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0" RowDefinitions="Auto,Auto">
@@ -172,9 +164,15 @@
                 </Grid>
               </StackPanel>
 
-            <!-- Sub-VFO Row -->
-            <DockPanel Grid.Row="1" Margin="0,4,0,0" LastChildFill="False">
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- Sub-VFO Row: Day/UTC Clock (left/middle) + Lower VFO (right) -->
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+              <Border Grid.Column="0" Background="#080408" BorderBrush="#343434" BorderThickness="1" Padding="12,5"
+                      VerticalAlignment="Center" HorizontalAlignment="Stretch" Margin="8,0,16,0">
+                <TextBlock x:Name="UtcClockText" Text="MON 00:00:00Z" Foreground="#E4E4E4" FontFamily="Consolas, monospace"
+                           FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+
+              <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <StackPanel VerticalAlignment="Center" Margin="0,0,10,0" Cursor="Hand"
                             ToolTip.Tip="Click to switch Active VFO-A / VFO-B on FT-710 (CAT: SV;)"
                             PointerPressed="ActiveVfoCard_PointerPressed">
@@ -193,7 +191,7 @@
                   </TextBlock.RenderTransform>
                 </TextBlock>
               </StackPanel>
-            </DockPanel>
+            </Grid>
           </Grid>
         </Grid>
       </Border>
