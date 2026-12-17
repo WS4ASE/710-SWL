@@ -67,7 +67,7 @@ jobs:
         env:
           VER: ${{ needs.meta-and-test.outputs.version }}
         run: |
-          dotnet publish src/710SWL.Desktop/710SWL.Desktop.csproj -c Release -r win-x64 --self-contained true -o dist/win-x64-publish
+          dotnet publish src/710SWL.Desktop/710SWL.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist/win-x64-publish
           $iscc = (Get-Command "ISCC.exe" -ErrorAction SilentlyContinue)?.Source
           if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
           & $iscc "/DAppVersion=$env:VER" "/DSourceDir=..\dist\win-x64-publish" "/DOutputDir=..\dist" "installer\710SWL.iss"
