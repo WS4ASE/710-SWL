@@ -65,6 +65,8 @@ namespace FT710Monitor.Desktop
         private AppReleaseInfo? _availableUpdate;
         private string _savedComPort = "";
         private bool _autoConnectCat = false;
+        private DateTime _lastCatResponseUtc = DateTime.MinValue;
+        private string _connectedPortName = "";
 
         private static readonly IBrush ActiveKeyBg = new SolidColorBrush(Color.Parse("#6064F8"));
         private static readonly IBrush ActiveKeyBorder = new SolidColorBrush(Color.Parse("#888CFF"));
@@ -338,6 +340,8 @@ namespace FT710Monitor.Desktop
                 catch { }
                 _serialPort = null;
             }
+            _lastCatResponseUtc = DateTime.MinValue;
+            _connectedPortName = "";
             CatBadgeText.Text = "CAT STANDBY";
             CatLed.Fill = new SolidColorBrush(Color.Parse("#555555"));
             ConnectBtn.Content = "CONNECT";
@@ -357,9 +361,11 @@ namespace FT710Monitor.Desktop
                     RtsEnable = true
                 };
                 _serialPort.Open();
+                _connectedPortName = portName;
+                _lastCatResponseUtc = DateTime.MinValue;
                 _pollTimer.Start();
-                CatBadgeText.Text = $"CAT ONLINE ({portName})";
-                CatLed.Fill = new SolidColorBrush(Color.Parse("#00E676"));
+                CatBadgeText.Text = $"CAT WAITING ({portName})";
+                CatLed.Fill = new SolidColorBrush(Color.Parse("#F88000"));
                 ConnectBtn.Content = "DISCONNECT";
                 _savedComPort = portName;
                 _autoConnectCat = true;
@@ -397,30 +403,64 @@ namespace FT710Monitor.Desktop
                 _serialPort.Write("VS;FA;MD0;FB;MD1;SM0;");
                 Thread.Sleep(45);
                 string resp = _serialPort.ReadExisting();
+                bool gotValidToken = false;
+
                 foreach (string tok in resp.Split(';', StringSplitOptions.RemoveEmptyEntries))
                 {
                     if (tok.StartsWith("VS") && tok.Length >= 3)
+                    {
                         _isVfoBActive = tok[2] == '1';
+                        gotValidToken = true;
+                    }
                     else if (tok.StartsWith("FA") && tok.Length >= 11 && long.TryParse(tok.Substring(2, 9), out long fa))
+                    {
                         _freqAHz = fa;
+                        gotValidToken = true;
+                    }
                     else if (tok.StartsWith("FB") && tok.Length >= 11 && long.TryParse(tok.Substring(2, 9), out long fb))
+                    {
                         _freqBHz = fb;
+                        gotValidToken = true;
+                    }
                     else if (tok.StartsWith("MD0") && tok.Length >= 4)
                     {
                         string m = Ft710Protocol.DecodeYaesuMode(tok[3]);
                         if (_isVfoBActive) _modeB = m; else _modeA = m;
+                        gotValidToken = true;
                     }
                     else if (tok.StartsWith("MD1") && tok.Length >= 4)
                     {
                         string m = Ft710Protocol.DecodeYaesuMode(tok[3]);
                         if (_isVfoBActive) _modeA = m; else _modeB = m;
+                        gotValidToken = true;
                     }
                     else if (tok.StartsWith("SM0") && tok.Length >= 6 && int.TryParse(tok.Substring(3, 3), out int sm))
                     {
                         UpdateSMeter(sm);
+                        gotValidToken = true;
                     }
                 }
-                RefreshVfoDisplay();
+
+                if (gotValidToken)
+                {
+                    _lastCatResponseUtc = DateTime.UtcNow;
+                    CatBadgeText.Text = $"CAT ONLINE ({_connectedPortName})";
+                    CatLed.Fill = new SolidColorBrush(Color.Parse("#00E676"));
+                    RefreshVfoDisplay();
+                }
+                else if (_lastCatResponseUtc != DateTime.MinValue && (DateTime.UtcNow - _lastCatResponseUtc).TotalSeconds > 2.5)
+                {
+                    CatBadgeText.Text = $"CAT NO RESPONSE ({_connectedPortName})";
+                    CatLed.Fill = new SolidColorBrush(Color.Parse("#F88000"));
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                DisconnectCat();
+            }
+            catch (IOException)
+            {
+                DisconnectCat();
             }
             catch
             {
