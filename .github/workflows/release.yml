@@ -1,227 +1,184 @@
-name: Release 710 SWL
+name: Release 710 SWL v2.0 (Cross-Platform)
 
 on:
   push:
     tags:
-      - 'v*'
+      - 'v2.*'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (leave blank to use v<Version> from FT710Monitor.csproj)'
+        description: 'Release tag (e.g. v2.0.0-alpha.1)'
         required: false
-        default: ''
+        default: 'v2.0.0-alpha.1'
         type: string
-      draft:
-        description: 'Create as a draft release'
-        required: false
-        default: false
-        type: boolean
-      prerelease:
-        description: 'Mark as a pre-release'
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: write
 
 jobs:
-  build-and-release:
-    name: Build Windows x64 (.NET 10 LTS) & Publish Release
-    runs-on: windows-latest
+  meta-and-test:
+    name: Validate & Run Core Tests
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Setup .NET 10 SDK
-        uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-
-      - name: Ensure Inno Setup 6 is available
-        shell: pwsh
-        run: |
-          $found = (Get-Command "ISCC.exe" -ErrorAction SilentlyContinue) -or
-                   (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe") -or
-                   (Test-Path "C:\Program Files\Inno Setup 6\ISCC.exe")
-          if (-not $found) {
-            Write-Host "Inno Setup 6 not preinstalled; installing via Chocolatey..."
-            choco install innosetup -y --no-progress
-          } else {
-            Write-Host "Inno Setup 6 is available."
-          }
-
-      - name: Resolve version and validate tag
+      - name: Resolve tag & version
         id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="${{ inputs.tag }}"
+          fi
+          VER="${TAG#v}"
+          IS_PRE="false"
+          case "$TAG" in
+            *-*) IS_PRE="true" ;;
+          esac
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=$IS_PRE" >> "$GITHUB_OUTPUT"
+      - name: Run 710SWL.Core unit tests
+        run: dotnet test 710SWL.slnx -c Release -v minimal
+
+  package-windows:
+    name: Package Windows (win-x64 Setup.exe)
+    needs: meta-and-test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Ensure Inno Setup 6
+        shell: pwsh
+        run: |
+          if (-not (Get-Command "ISCC.exe" -ErrorAction SilentlyContinue) -and -not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Publish win-x64 & build Setup.exe
         shell: pwsh
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          INPUT_TAG: ${{ inputs.tag }}
+          VER: ${{ needs.meta-and-test.outputs.version }}
         run: |
-          [xml]$csproj = Get-Content -Path "FT710Monitor.csproj"
-          $version = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
-          if (-not $version) {
-            throw "Could not read <Version> from FT710Monitor.csproj"
-          }
+          dotnet publish src/710SWL.Desktop/710SWL.Desktop.csproj -c Release -r win-x64 --self-contained true -o dist/win-x64-publish
+          $iscc = (Get-Command "ISCC.exe" -ErrorAction SilentlyContinue)?.Source
+          if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=$env:VER" "/DSourceDir=..\dist\win-x64-publish" "/DOutputDir=..\dist" "installer\710SWL.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          $exeName = "710SWL-v$env:VER-win-x64-Setup.exe"
+          $exePath = "dist/$exeName"
+          $hash = (Get-FileHash -Path $exePath -Algorithm SHA256).Hash
+          Set-Content -Path "$exePath.sha256" -Value "$hash  $exeName" -Encoding ascii -NoNewline
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: |
+            dist/710SWL-*-win-x64-Setup.exe
+            dist/710SWL-*-win-x64-Setup.exe.sha256
 
-          $expectedTag = "v$version"
-          if ($env:EVENT_NAME -eq "push") {
-            $tag = $env:REF_NAME
-          } elseif (-not [string]::IsNullOrWhiteSpace($env:INPUT_TAG)) {
-            $tag = $env:INPUT_TAG.Trim()
-          } else {
-            $tag = $expectedTag
-          }
-
-          if ($tag -ne $expectedTag) {
-            throw "Release tag '$tag' does not match FT710Monitor.csproj <Version> '$version' (expected '$expectedTag')."
-          }
-
-          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Resolved release version: $version (tag: $tag)"
-
-      - name: Build self-contained Windows Installer via build.ps1
-        shell: pwsh
-        run: |
-          .\build.ps1
-
-      # Optional future hook: sign bin\Release\net10.0-windows\win-x64\publish\710SWL.exe
-      # and dist\710SWL-v<version>-win-x64-Setup.exe here via Azure Artifact Signing or SignPath Foundation,
-      # then regenerate the .sha256 file before uploading.
-
-      - name: Verify Windows Installer and SHA-256 checksum
-        id: verify
-        shell: pwsh
+  package-linux:
+    name: Package Linux (x64 & arm64)
+    needs: meta-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish & tar.gz Linux x64 and arm64
         env:
-          VERSION: ${{ steps.meta.outputs.version }}
+          VER: ${{ needs.meta-and-test.outputs.version }}
         run: |
-          function Verify-Artifact([string]$fileName) {
-            $filePath = Join-Path "dist" $fileName
-            $shaPath = "$filePath.sha256"
-            if (-not (Test-Path $filePath)) { throw "Expected artifact not found: $filePath" }
-            if (-not (Test-Path $shaPath)) { throw "Expected SHA-256 file not found: $shaPath" }
+          mkdir -p dist
+          for RID in linux-x64 linux-arm64; do
+            dotnet publish src/710SWL.Desktop/710SWL.Desktop.csproj -c Release -r "$RID" --self-contained true -p:PublishSingleFile=true -o "publish/$RID"
+            cp Assets/710SWL.ico "publish/$RID/"
+            TAR="710SWL-v${VER}-${RID}.tar.gz"
+            tar -czf "dist/$TAR" -C "publish/$RID" .
+            (cd dist && sha256sum "$TAR" > "${TAR}.sha256")
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
 
-            $actualHash = (Get-FileHash -Path $filePath -Algorithm SHA256).Hash
-            $recordedLine = (Get-Content -Path $shaPath -Raw).Trim()
-            $expectedLine = "$actualHash  $fileName"
-            if ($recordedLine -ne $expectedLine) {
-              throw "SHA-256 mismatch for $fileName! Expected '$expectedLine', got '$recordedLine'"
-            }
-            $sizeMB = [math]::Round((Get-Item $filePath).Length / 1MB, 2)
-            Write-Host "Verified $fileName ($sizeMB MB), SHA-256: $actualHash"
-            return @{ Path = $filePath; ShaPath = $shaPath; Name = $fileName; Hash = $actualHash; SizeMB = $sizeMB }
-          }
-
-          $setup = Verify-Artifact "710SWL-v$($env:VERSION)-win-x64-Setup.exe"
-
-          "setup_path=$($setup.Path)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "setup_sha_path=$($setup.ShaPath)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "setup_name=$($setup.Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "setup_sha256=$($setup.Hash)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-
-      - name: Generate release notes from CHANGELOG.md
-        id: notes
-        shell: pwsh
+  package-macos:
+    name: Package macOS (arm64 & x64 .dmg)
+    needs: meta-and-test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish & create .dmg for osx-arm64 and osx-x64
         env:
-          VERSION: ${{ steps.meta.outputs.version }}
-          TAG: ${{ steps.meta.outputs.tag }}
-          SETUP_NAME: ${{ steps.verify.outputs.setup_name }}
-          SETUP_SHA256: ${{ steps.verify.outputs.setup_sha256 }}
-          REPO: ${{ github.repository }}
+          VER: ${{ needs.meta-and-test.outputs.version }}
         run: |
-          $notesFile = Join-Path $env:RUNNER_TEMP "release-notes.md"
-          $changelogLines = Get-Content -Path "CHANGELOG.md"
-          $pattern = "^## \[$([regex]::Escape($env:VERSION))\]"
+          mkdir -p dist
+          for RID in osx-arm64 osx-x64; do
+            dotnet publish src/710SWL.Desktop/710SWL.Desktop.csproj -c Release -r "$RID" --self-contained true -o "publish/$RID"
+            APP_DIR="stage_${RID}/710 SWL.app"
+            mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+            cp -R "publish/$RID/"* "$APP_DIR/Contents/MacOS/"
+            cp Assets/710SWL.ico "$APP_DIR/Contents/Resources/"
+            cat > "$APP_DIR/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>710 SWL</string>
+            <key>CFBundleDisplayName</key><string>710 SWL</string>
+            <key>CFBundleIdentifier</key><string>com.ws4ase.710swl</string>
+            <key>CFBundleVersion</key><string>${VER}</string>
+            <key>CFBundleShortVersionString</key><string>${VER}</string>
+            <key>CFBundleExecutable</key><string>710SWL</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          PLIST
+            DMG="710SWL-v${VER}-${RID}.dmg"
+            hdiutil create -volname "710 SWL v${VER}" -srcfolder "stage_${RID}" -ov -format UDZO "dist/$DMG"
+            (cd dist && shasum -a 256 "$DMG" > "${DMG}.sha256")
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: |
+            dist/*.dmg
+            dist/*.sha256
 
-          $inSection = $false
-          $sectionLines = [System.Collections.Generic.List[string]]::new()
-          foreach ($line in $changelogLines) {
-            if ($line -match $pattern) {
-              $inSection = $true
-              $sectionLines.Add($line)
-              continue
-            }
-            if ($inSection -and $line -match "^## \[") {
-              break
-            }
-            if ($inSection) {
-              $sectionLines.Add($line)
-            }
-          }
-
-          if ($sectionLines.Count -gt 0) {
-            $body = ($sectionLines -join "`n").Trim()
-          } else {
-            $body = "## 710 SWL $($env:TAG)"
-          }
-
-          $prevTag = (git tag -l "v*" --sort=-v:refname | Where-Object { $_ -ne $env:TAG } | Select-Object -First 1)
-          $footer = @(
-            ""
-            "### Download (Windows 10/11 x64 — Self-Contained .NET 10 LTS, No Runtime Install Required)"
-            "- **Windows Installer:** ``$($env:SETUP_NAME)`` — Per-user setup (no admin prompt), Start Menu & optional Desktop shortcut, clean uninstall, preserves settings in ``%LocalAppData%\710SWL``."
-            "  - SHA-256: ``$($env:SETUP_SHA256)``"
-          )
-          if ($prevTag) {
-            $footer += ""
-            $footer += "**Full Changelog:** https://github.com/$($env:REPO)/compare/$prevTag...$($env:TAG)"
-          }
-
-          $fullNotes = $body + "`n" + ($footer -join "`n") + "`n"
-          Set-Content -Path $notesFile -Value $fullNotes -Encoding utf8
-          "file=$notesFile" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Generated release notes:"
-          Write-Host $fullNotes
-
-      - name: Publish GitHub Release
-        shell: pwsh
+  publish-release:
+    name: Publish Multi-OS GitHub Release
+    needs: [meta-and-test, package-windows, package-linux, package-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-assets
+          merge-multiple: true
+      - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EVENT_NAME: ${{ github.event_name }}
-          COMMIT_SHA: ${{ github.sha }}
-          TAG: ${{ steps.meta.outputs.tag }}
-          SETUP_PATH: ${{ steps.verify.outputs.setup_path }}
-          SETUP_SHA_PATH: ${{ steps.verify.outputs.setup_sha_path }}
-          NOTES_FILE: ${{ steps.notes.outputs.file }}
-          IS_DRAFT: ${{ inputs.draft }}
-          IS_PRERELEASE: ${{ inputs.prerelease }}
+          TAG: ${{ needs.meta-and-test.outputs.tag }}
+          IS_PRE: ${{ needs.meta-and-test.outputs.is_prerelease }}
         run: |
-          $tag = $env:TAG
-          $prevEap = $ErrorActionPreference
-          $ErrorActionPreference = "Continue"
-          $null = gh release view $tag 2>$null
-          $releaseExists = ($LASTEXITCODE -eq 0)
-          $ErrorActionPreference = $prevEap
-          if ($releaseExists) {
-            throw "Release '$tag' already exists. Delete it first or bump <Version> in FT710Monitor.csproj."
-          }
-
-          $ghArgs = @(
-            "release", "create", $tag,
-            $env:SETUP_PATH,
-            $env:SETUP_SHA_PATH,
-            "--title", "710 SWL $tag",
-            "--notes-file", $env:NOTES_FILE
-          )
-
-          if ($env:EVENT_NAME -eq "workflow_dispatch") {
-            $ghArgs += @("--target", $env:COMMIT_SHA)
-          }
-          if ($env:IS_DRAFT -eq "true") {
-            $ghArgs += "--draft"
-          }
-          if ($env:IS_PRERELEASE -eq "true") {
-            $ghArgs += "--prerelease"
-          }
-          if ($env:IS_DRAFT -ne "true" -and $env:IS_PRERELEASE -ne "true") {
-            $ghArgs += "--latest"
-          }
-
-          gh @ghArgs
-          if ($LASTEXITCODE -ne 0) {
-            throw "gh release create failed with exit code $LASTEXITCODE"
-          }
+          PRE_FLAG=""
+          if [ "$IS_PRE" = "true" ]; then
+            PRE_FLAG="--prerelease"
+          else
+            PRE_FLAG="--latest"
+          fi
+          gh release create "$TAG" all-assets/* \
+            --title "710 SWL $TAG (Cross-Platform)" \
+            --notes "Cross-platform .NET 10 + Avalonia UI build for Windows (x64 Setup.exe), Linux (x64 & arm64 tar.gz), and macOS (Apple Silicon & Intel .dmg)." \
+            $PRE_FLAG
