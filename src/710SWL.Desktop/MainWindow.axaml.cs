@@ -56,7 +56,7 @@ namespace FT710Monitor.Desktop
         private bool _showFullBand = false;
         private bool _showingFavorites = false;
         private string _customSchedulePath = "";
-        private double _spectrumSpanKhz = 100.0;
+        private double _spectrumSpanKhz = 25.0;
         private double? _spectrumHoverX = null;
         private Shapes.Line? _spectrumHoverLine = null;
         private bool _isSettingsOpen = false;

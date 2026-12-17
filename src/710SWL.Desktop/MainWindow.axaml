@@ -106,11 +106,12 @@
 
           <!-- Column 1: Day/Time + Active VFO + Frequency + Sub-VFO -->
           <Grid Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0" RowDefinitions="Auto,Auto">
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*">
-              <!-- Day/Time between S-Meter and VFO Indicator -->
-              <Border Grid.Column="0" Background="#080408" BorderBrush="#343434" BorderThickness="1" Padding="10,5"
-                      VerticalAlignment="Center" HorizontalAlignment="Left" Margin="4,0,12,0">
-                <TextBlock x:Name="UtcClockText" Text="MON 00:00:00Z" Foreground="#E4E4E4" FontFamily="Consolas, monospace" FontSize="13" FontWeight="Bold"/>
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+              <!-- Day/Time stretched to fill open space between S-Meter and VFO Indicator -->
+              <Border Grid.Column="0" Background="#080408" BorderBrush="#343434" BorderThickness="1" Padding="14,10"
+                      VerticalAlignment="Center" HorizontalAlignment="Stretch" Margin="4,0,16,0">
+                <TextBlock x:Name="UtcClockText" Text="MON 00:00:00Z" Foreground="#E4E4E4" FontFamily="Consolas, monospace"
+                           FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
               </Border>
 
               <!-- Active VFO Indicator right next to Frequency -->
@@ -204,7 +205,7 @@
           <DockPanel Grid.Row="0" Margin="0,0,0,4" LastChildFill="False">
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Text="SPECTRUM" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-              <TextBlock x:Name="SpectrumRangeText" Text="14.074 MHz  |  ±100 kHz" Foreground="#E4E4E4" FontFamily="Consolas, monospace" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center"/>
+              <TextBlock x:Name="SpectrumRangeText" Text="14.074 MHz  |  ±25 kHz" Foreground="#E4E4E4" FontFamily="Consolas, monospace" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center"/>
             </StackPanel>
 
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
