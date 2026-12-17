@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/710SWL.Core/710SWL.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/710SWL.Tests/710SWL.Tests.csproj" />
+  </Folder>
+</Solution>
