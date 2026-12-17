@@ -31,9 +31,9 @@ jobs:
             rid: linux-x64
           - os: ubuntu-latest
             rid: linux-arm64
-          - os: macos-latest
+          - os: ubuntu-latest
             rid: osx-arm64
-          - os: macos-latest
+          - os: ubuntu-latest
             rid: osx-x64
     runs-on: ${{ matrix.os }}
     steps:

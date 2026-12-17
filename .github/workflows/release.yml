@@ -112,15 +112,15 @@ jobs:
             dist/*.sha256
 
   package-macos:
-    name: Package macOS (arm64 & x64 .dmg)
+    name: Package macOS (arm64 & x64 .app.zip)
     needs: meta-and-test
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Publish & create .dmg for osx-arm64 and osx-x64
+      - name: Publish & zip 710 SWL.app for osx-arm64 and osx-x64
         env:
           VER: ${{ needs.meta-and-test.outputs.version }}
         run: |
@@ -130,6 +130,7 @@ jobs:
             APP_DIR="stage_${RID}/710 SWL.app"
             mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
             cp -R "publish/$RID/"* "$APP_DIR/Contents/MacOS/"
+            chmod +x "$APP_DIR/Contents/MacOS/710SWL"
             cp Assets/710SWL.ico "$APP_DIR/Contents/Resources/"
             cat > "$APP_DIR/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
@@ -146,15 +147,15 @@ jobs:
           </dict>
           </plist>
           PLIST
-            DMG="710SWL-v${VER}-${RID}.dmg"
-            hdiutil create -volname "710 SWL v${VER}" -srcfolder "stage_${RID}" -ov -format UDZO "dist/$DMG"
-            (cd dist && shasum -a 256 "$DMG" > "${DMG}.sha256")
+            ZIP="710SWL-v${VER}-${RID}.zip"
+            (cd "stage_${RID}" && zip -r "../dist/$ZIP" "710 SWL.app" >/dev/null)
+            (cd dist && sha256sum "$ZIP" > "${ZIP}.sha256")
           done
       - uses: actions/upload-artifact@v4
         with:
           name: release-macos
           path: |
-            dist/*.dmg
+            dist/*.zip
             dist/*.sha256
 
   publish-release:
@@ -180,5 +181,5 @@ jobs:
           fi
           gh release create "$TAG" all-assets/* \
             --title "710 SWL $TAG (Cross-Platform)" \
-            --notes "Cross-platform .NET 10 + Avalonia UI build for Windows (x64 Setup.exe), Linux (x64 & arm64 tar.gz), and macOS (Apple Silicon & Intel .dmg)." \
+            --notes "Cross-platform .NET 10 + Avalonia UI build for Windows (x64 Setup.exe), Linux (x64 & arm64 .tar.gz), and macOS (Apple Silicon & Intel .app .zip)." \
             $PRE_FLAG

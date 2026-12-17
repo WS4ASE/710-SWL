@@ -78,8 +78,8 @@ namespace FT710Monitor.Core.Updates
 
             if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
                 return RuntimeInformation.ProcessArchitecture == Architecture.Arm64
-                    ? "-osx-arm64.dmg"
-                    : "-osx-x64.dmg";
+                    ? "-osx-arm64.zip"
+                    : "-osx-x64.zip";
 
             return RuntimeInformation.ProcessArchitecture == Architecture.Arm64
                 ? "-linux-arm64.tar.gz"
