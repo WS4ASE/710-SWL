@@ -1,0 +1,123 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="FT710Monitor.Desktop.DxCatchWindow"
+        Title="710 SWL — Schedule Browser &amp; DX Catch Timer"
+        Height="640" Width="1060" MinHeight="480" MinWidth="820"
+        WindowStartupLocation="CenterOwner"
+        Background="#070707" Foreground="#F8FCF8"
+        Icon="avares://710SWL/Assets/710SWL.ico">
+
+  <Window.Styles>
+    <Style Selector="Button.ftKey">
+      <Setter Property="Background" Value="#1B1814"/>
+      <Setter Property="Foreground" Value="#E4E4E4"/>
+      <Setter Property="BorderBrush" Value="#060606"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Padding" Value="10,4"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.ftKey:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#2D2A24"/>
+      <Setter Property="BorderBrush" Value="#6064F8"/>
+    </Style>
+  </Window.Styles>
+
+  <Grid Margin="10" RowDefinitions="Auto,*,Auto">
+    <!-- ROW 0: SEARCHABLE & SORTABLE SCHEDULE FILTER BAR -->
+    <Border Grid.Row="0" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" Padding="10,6" Margin="0,0,0,6">
+      <DockPanel LastChildFill="False">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="SEARCH:" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <TextBox x:Name="BrowserSearchBox" Width="260" Background="#000000" Foreground="#F8FCF8" CaretBrush="#F88000"
+                   BorderBrush="#383838" BorderThickness="1" FontSize="12" Padding="6,3"
+                   TextChanged="BrowserSearchBox_TextChanged"/>
+          <Button Content="✕" Classes="ftKey" Padding="8,3" Margin="-1,0,10,0" Click="ClearBrowserSearchBtn_Click"/>
+          <Button x:Name="OnAirOnlyBtn" Content="ON AIR NOW: OFF" Classes="ftKey" Click="OnAirOnlyBtn_Click"/>
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock x:Name="MatchCountText" Text="0 entries" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <Button Content="TUNE SELECTED" Classes="ftKey" BorderBrush="#6064F8" Click="TuneSelectedBtn_Click"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- ROW 1: FULL SCHEDULE BROWSER -->
+    <Border Grid.Row="1" Background="#000000" BorderBrush="#2E2E2E" BorderThickness="1" Margin="0,0,0,6">
+      <DataGrid x:Name="BrowserGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                CanUserSortColumns="True" SelectionMode="Single"
+                Background="#000000" Foreground="#F8FCF8"
+                GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#222222"
+                BorderThickness="0" HeadersVisibility="Column" FontSize="12.5"
+                SelectionChanged="BrowserGrid_SelectionChanged"
+                DoubleTapped="BrowserGrid_DoubleTapped">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="FREQ (kHz)" Binding="{Binding FrequencyKhz, StringFormat={}{0:F1}}" Width="88"/>
+          <DataGridTextColumn Header="UTC" Binding="{Binding TimeWindow}" Width="88"/>
+          <DataGridTextColumn Header="STATION / BROADCASTER" Binding="{Binding StationName}" Width="240"/>
+          <DataGridTextColumn Header="LANG" Binding="{Binding LanguageDisplay}" Width="70"/>
+          <DataGridTextColumn Header="PWR" Binding="{Binding PowerKw}" Width="56"/>
+          <DataGridTextColumn Header="DIST (mi)" Binding="{Binding DistanceDisplay}" Width="76"/>
+          <DataGridTextColumn Header="TARGET" Binding="{Binding TargetDisplay}" Width="140"/>
+          <DataGridTemplateColumn Header="LOCATION" SortMemberPath="TransmitterSite" Width="*">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding TransmitterSite}" ToolTip.Tip="{Binding LocationTooltip}"
+                           Foreground="#88A4FF" TextDecorations="Underline" Cursor="Hand"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           PointerReleased="LocationCell_PointerReleased"/>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+    </Border>
+
+    <!-- ROW 2: DX CATCH TIMER SCHEDULER -->
+    <Border Grid.Row="2" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" Padding="10,8">
+      <Grid RowDefinitions="Auto,Auto">
+        <DockPanel Grid.Row="0" Margin="0,0,0,6" LastChildFill="False">
+          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="DX CATCH TIMER" Foreground="#F88000" FontWeight="Bold" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <TextBlock Text="UTC (HH:MM):" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,5,0"/>
+            <TextBox x:Name="TimerUtcBox" Width="62" Text="00:00" Background="#000000" Foreground="#F8FCF8"
+                     BorderBrush="#383838" BorderThickness="1" FontSize="12" Padding="5,2" TextAlignment="Center" Margin="0,0,10,0"/>
+            <TextBlock Text="FREQ (kHz):" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,5,0"/>
+            <TextBox x:Name="TimerFreqBox" Width="82" Text="9420.0" Background="#000000" Foreground="#F8FCF8"
+                     BorderBrush="#383838" BorderThickness="1" FontSize="12" Padding="5,2" TextAlignment="Right" Margin="0,0,10,0"/>
+            <TextBlock Text="MODE:" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,5,0"/>
+            <ComboBox x:Name="TimerModeCombo" Width="80" SelectedIndex="0" FontSize="12" Margin="0,0,10,0">
+              <ComboBoxItem Content="AM"/>
+              <ComboBoxItem Content="AM-N"/>
+              <ComboBoxItem Content="USB"/>
+              <ComboBoxItem Content="LSB"/>
+              <ComboBoxItem Content="CW-U"/>
+            </ComboBox>
+            <TextBlock Text="LABEL:" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,5,0"/>
+            <TextBox x:Name="TimerLabelBox" Width="170" Background="#000000" Foreground="#F8FCF8"
+                     BorderBrush="#383838" BorderThickness="1" FontSize="12" Padding="5,2" Margin="0,0,10,0"/>
+            <Button Content="ARM TIMER" Classes="ftKey" BorderBrush="#F88000" Click="ArmTimerBtn_Click"/>
+          </StackPanel>
+
+          <Button DockPanel.Dock="Right" Content="REMOVE SELECTED" Classes="ftKey" Click="RemoveTimerBtn_Click"/>
+        </DockPanel>
+
+        <DataGrid Grid.Row="1" x:Name="TimersGrid" Height="115" AutoGenerateColumns="False" IsReadOnly="True"
+                  SelectionMode="Single" Background="#000000" Foreground="#F8FCF8"
+                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#222222"
+                  BorderThickness="1" BorderBrush="#242424" HeadersVisibility="Column" FontSize="12">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="UTC" Binding="{Binding UtcTimeDisplay}" Width="75"/>
+            <DataGridTextColumn Header="FREQ (kHz)" Binding="{Binding FrequencyKhz, StringFormat={}{0:F1}}" Width="95"/>
+            <DataGridTextColumn Header="MODE" Binding="{Binding Mode}" Width="70"/>
+            <DataGridTextColumn Header="STATION / LABEL" Binding="{Binding Label}" Width="*"/>
+            <DataGridTextColumn Header="STATUS" Binding="{Binding StatusText}" Width="150"/>
+          </DataGrid.Columns>
+        </DataGrid>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

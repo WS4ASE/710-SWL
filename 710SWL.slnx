@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/710SWL.Core/710SWL.Core.csproj" />
+    <Project Path="src/710SWL.Desktop/710SWL.Desktop.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/710SWL.Tests/710SWL.Tests.csproj" />
