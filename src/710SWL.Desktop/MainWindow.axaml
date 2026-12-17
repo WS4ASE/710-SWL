@@ -529,6 +529,20 @@
                 <TextBlock x:Name="UpdateStatusText" Text="" Foreground="#9A9A9A" FontSize="11.5"/>
               </StackPanel>
             </Border>
+
+            <!-- Diagnostics & Bug Report -->
+            <Border Background="#18181A" BorderBrush="#343434" BorderThickness="1" Padding="10">
+              <StackPanel Spacing="6">
+                <TextBlock Text="DIAGNOSTICS &amp; BUG REPORT" Foreground="#F88000" FontWeight="Bold" FontSize="12"/>
+                <TextBlock Text="Copies sanitized environment &amp; CAT logs (no passwords included)." Foreground="#B0B0B0" FontSize="11.5" TextWrapping="Wrap"/>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
+                  <Button Content="COPY DEBUG INFO" Classes="ftSeg" Margin="0" Click="CopyDebugBtn_Click"/>
+                  <Button Content="SAVE LOG" Classes="ftSeg" Margin="0" Click="SaveDebugBtn_Click"/>
+                  <Button Content="REPORT ON GITHUB" Classes="ftSeg" Margin="0" BorderBrush="#6064F8" Click="ReportGitHubBtn_Click"/>
+                </StackPanel>
+                <TextBlock x:Name="DebugStatusText" Text="" Foreground="#88A4FF" FontSize="11.5"/>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </ScrollViewer>
       </Border>

@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using FT710Monitor.Core.Diagnostics;
 using FT710Monitor.Core.Geo;
 using FT710Monitor.Core.Models;
 using FT710Monitor.Core.Platform;
@@ -394,6 +395,7 @@ namespace FT710Monitor.Desktop
                 _connectedPortName = portName;
                 _lastCatResponseUtc = DateTime.MinValue;
                 _pollTimer.Start();
+                DebugLog.Log("CAT", $"Opened {portName} @ {baud} baud (waiting for radio reply)");
                 CatBadgeText.Text = $"CAT WAITING ({portName})";
                 CatLed.Fill = new SolidColorBrush(Color.Parse("#F88000"));
                 ConnectBtn.Content = "DISCONNECT";
@@ -404,6 +406,7 @@ namespace FT710Monitor.Desktop
             }
             catch (Exception ex)
             {
+                DebugLog.Log("CAT", $"Connect failed on {portName}: {ex.Message}");
                 StatusText.Text = $"CAT failed: {ex.Message}";
             }
         }
@@ -473,6 +476,8 @@ namespace FT710Monitor.Desktop
 
                 if (gotValidToken)
                 {
+                    if (_lastCatResponseUtc == DateTime.MinValue)
+                        DebugLog.Log("CAT", $"CAT ONLINE on {_connectedPortName}");
                     _lastCatResponseUtc = DateTime.UtcNow;
                     CatBadgeText.Text = $"CAT ONLINE ({_connectedPortName})";
                     CatLed.Fill = new SolidColorBrush(Color.Parse("#00E676"));
@@ -480,6 +485,8 @@ namespace FT710Monitor.Desktop
                 }
                 else if (_lastCatResponseUtc != DateTime.MinValue && (DateTime.UtcNow - _lastCatResponseUtc).TotalSeconds > 2.5)
                 {
+                    if (!CatBadgeText.Text.StartsWith("CAT NO RESPONSE", StringComparison.Ordinal))
+                        DebugLog.Log("CAT", $"Lost CAT response on {_connectedPortName}");
                     CatBadgeText.Text = $"CAT NO RESPONSE ({_connectedPortName})";
                     CatLed.Fill = new SolidColorBrush(Color.Parse("#F88000"));
                 }
@@ -1587,6 +1594,75 @@ namespace FT710Monitor.Desktop
                     DownloadIlgBtn_Click(this, new RoutedEventArgs());
                 else
                     DownloadEibiBtn_Click(this, new RoutedEventArgs());
+            }
+        }
+
+        private string BuildCurrentDebugReport()
+        {
+            string catStatus = CatBadgeText?.Text ?? "CAT STANDBY";
+            string port = PortCombo?.SelectedItem as string ?? _savedComPort;
+            string baud = (BaudCombo?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "38400";
+            string schedInfo = ScheduleSourceInfoText?.Text ?? "Embedded EiBi";
+            return DebugLog.BuildDiagnosticReport(catStatus, port, baud, _autoConnectCat, schedInfo, _allEntries.Count);
+        }
+
+        private async void CopyDebugBtn_Click(object? sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string report = BuildCurrentDebugReport();
+                var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+                if (clipboard != null)
+                {
+                    await clipboard.SetTextAsync(report);
+                    DebugStatusText.Text = "Copied debug info to clipboard.";
+                }
+            }
+            catch (Exception ex)
+            {
+                DebugStatusText.Text = $"Copy failed: {ex.Message}";
+            }
+        }
+
+        private async void SaveDebugBtn_Click(object? sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+                {
+                    Title = "Save 710 SWL Debug Report",
+                    SuggestedFileName = $"710SWL-debug-{DateTime.UtcNow:yyyyMMdd-HHmm}.txt",
+                    FileTypeChoices = new[] { new FilePickerFileType("Text Files") { Patterns = new[] { "*.txt", "*.md" } } }
+                });
+                if (file == null) return;
+                string? path = file.TryGetLocalPath();
+                if (string.IsNullOrEmpty(path)) return;
+
+                await File.WriteAllTextAsync(path, BuildCurrentDebugReport());
+                DebugStatusText.Text = $"Saved {Path.GetFileName(path)}.";
+            }
+            catch (Exception ex)
+            {
+                DebugStatusText.Text = $"Save failed: {ex.Message}";
+            }
+        }
+
+        private async void ReportGitHubBtn_Click(object? sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string report = BuildCurrentDebugReport();
+                var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+                if (clipboard != null)
+                    await clipboard.SetTextAsync(report);
+
+                string url = DebugLog.BuildGitHubIssueUrl(report);
+                _platform.OpenUrl(url);
+                DebugStatusText.Text = "Opened GitHub Issue form (report also copied to clipboard).";
+            }
+            catch (Exception ex)
+            {
+                DebugStatusText.Text = $"Could not open GitHub: {ex.Message}";
             }
         }
     }
