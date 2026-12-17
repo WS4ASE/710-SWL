@@ -9,11 +9,22 @@
 
   <Window.Resources>
     <FontFamily x:Key="Ft710FreqFont">avares://710SWL/Fonts/RussoOne-Regular.ttf#Russo One</FontFamily>
+    <LinearGradientBrush x:Key="Ft710SoftKeyBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#343434" Offset="0.0"/>
+      <GradientStop Color="#25231F" Offset="0.24"/>
+      <GradientStop Color="#1B1814" Offset="0.65"/>
+      <GradientStop Color="#12100C" Offset="1.0"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Ft710SoftKeyHoverBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#42445A" Offset="0.0"/>
+      <GradientStop Color="#2B2C3D" Offset="0.35"/>
+      <GradientStop Color="#1C1C2A" Offset="1.0"/>
+    </LinearGradientBrush>
   </Window.Resources>
 
   <Window.Styles>
     <Style Selector="Button.ftSeg">
-      <Setter Property="Background" Value="#1B1814"/>
+      <Setter Property="Background" Value="{StaticResource Ft710SoftKeyBrush}"/>
       <Setter Property="Foreground" Value="#E4E4E4"/>
       <Setter Property="BorderBrush" Value="#060606"/>
       <Setter Property="BorderThickness" Value="1"/>
@@ -27,7 +38,7 @@
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="Button.ftSeg:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#2D2A24"/>
+      <Setter Property="Background" Value="{StaticResource Ft710SoftKeyHoverBrush}"/>
       <Setter Property="BorderBrush" Value="#6064F8"/>
     </Style>
     <Style Selector="Border.freqDigitBorder">

@@ -68,9 +68,30 @@ namespace FT710Monitor.Desktop
         private DateTime _lastCatResponseUtc = DateTime.MinValue;
         private string _connectedPortName = "";
 
-        private static readonly IBrush ActiveKeyBg = new SolidColorBrush(Color.Parse("#6064F8"));
+        private static readonly IBrush ActiveKeyBg = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(Color.Parse("#7276FF"), 0.0),
+                new GradientStop(Color.Parse("#6064F8"), 0.45),
+                new GradientStop(Color.Parse("#4D51DC"), 1.0)
+            }
+        };
         private static readonly IBrush ActiveKeyBorder = new SolidColorBrush(Color.Parse("#888CFF"));
-        private static readonly IBrush InactiveKeyBg = new SolidColorBrush(Color.Parse("#1B1814"));
+        private static readonly IBrush InactiveKeyBg = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(Color.Parse("#343434"), 0.0),
+                new GradientStop(Color.Parse("#25231F"), 0.24),
+                new GradientStop(Color.Parse("#1B1814"), 0.65),
+                new GradientStop(Color.Parse("#12100C"), 1.0)
+            }
+        };
         private static readonly IBrush InactiveKeyBorder = new SolidColorBrush(Color.Parse("#060606"));
         private static readonly IBrush InactiveKeyFg = new SolidColorBrush(Color.Parse("#E4E4E4"));
         private static readonly IBrush AmberBankBg = new SolidColorBrush(Color.Parse("#2B1600"));
