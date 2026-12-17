@@ -51,46 +51,65 @@ namespace FT710Monitor.Core.Schedules
             CancellationToken ct = default)
         {
             string season = GetCurrentEibiSeasonCode(DateTime.UtcNow);
-            string url = $"https://www.eibispace.de/dx/freq-{season}.txt";
-            string cachePath = Path.Combine(cacheDir, $"freq-{season}.txt");
+            string fileName = $"freq-{season}.txt";
+            string[] candidateUrls =
+            {
+                $"https://www.eibispace.de/dx/{fileName}",
+                $"http://www.eibispace.de/dx/{fileName}"
+            };
+            string cachePath = Path.Combine(cacheDir, fileName);
 
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
             client.DefaultRequestHeaders.UserAgent.ParseAdd("710SWL/2.0");
 
-            using var req = new HttpRequestMessage(HttpMethod.Get, url);
-            if (lastModifiedUtc.HasValue && File.Exists(cachePath))
-                req.Headers.IfModifiedSince = lastModifiedUtc.Value;
-
-            using var resp = await client.SendAsync(req, ct);
-            if (resp.StatusCode == HttpStatusCode.NotModified && File.Exists(cachePath))
+            Exception? lastEx = null;
+            foreach (string url in candidateUrls)
             {
-                return new ScheduleDownloadResult
+                try
                 {
-                    Success = true,
-                    NotModified = true,
-                    CachedFilePath = cachePath,
-                    LastModifiedUtc = lastModifiedUtc,
-                    Message = $"EiBi {season.ToUpperInvariant()} is already up to date."
-                };
+                    using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                    if (lastModifiedUtc.HasValue && File.Exists(cachePath))
+                        req.Headers.IfModifiedSince = lastModifiedUtc.Value;
+
+                    using var resp = await client.SendAsync(req, ct);
+                    if (resp.StatusCode == HttpStatusCode.NotModified && File.Exists(cachePath))
+                    {
+                        return new ScheduleDownloadResult
+                        {
+                            Success = true,
+                            NotModified = true,
+                            CachedFilePath = cachePath,
+                            LastModifiedUtc = lastModifiedUtc,
+                            Message = $"EiBi {season.ToUpperInvariant()} is already up to date."
+                        };
+                    }
+
+                    if (!resp.IsSuccessStatusCode) continue;
+
+                    byte[] bytes = await resp.Content.ReadAsByteArrayAsync(ct);
+                    Directory.CreateDirectory(cacheDir);
+                    await File.WriteAllBytesAsync(cachePath, bytes, ct);
+
+                    using var ms = new MemoryStream(bytes);
+                    var entries = ScheduleParser.ParseScheduleStream(ms, fileName);
+                    DateTimeOffset lm = resp.Content.Headers.LastModified ?? DateTimeOffset.UtcNow;
+
+                    return new ScheduleDownloadResult
+                    {
+                        Success = entries.Count > 0,
+                        CachedFilePath = cachePath,
+                        LastModifiedUtc = lm,
+                        Entries = entries,
+                        Message = $"Downloaded EiBi {season.ToUpperInvariant()} ({entries.Count:N0} entries)."
+                    };
+                }
+                catch (Exception ex)
+                {
+                    lastEx = ex;
+                }
             }
 
-            resp.EnsureSuccessStatusCode();
-            byte[] bytes = await resp.Content.ReadAsByteArrayAsync(ct);
-            Directory.CreateDirectory(cacheDir);
-            await File.WriteAllBytesAsync(cachePath, bytes, ct);
-
-            using var ms = new MemoryStream(bytes);
-            var entries = ScheduleParser.ParseScheduleStream(ms, $"freq-{season}.txt");
-            DateTimeOffset lm = resp.Content.Headers.LastModified ?? DateTimeOffset.UtcNow;
-
-            return new ScheduleDownloadResult
-            {
-                Success = entries.Count > 0,
-                CachedFilePath = cachePath,
-                LastModifiedUtc = lm,
-                Entries = entries,
-                Message = $"Downloaded EiBi {season.ToUpperInvariant()} ({entries.Count:N0} entries)."
-            };
+            throw lastEx ?? new HttpRequestException($"Could not download {fileName} from eibispace.de.");
         }
 
         public static async Task<ScheduleDownloadResult> DownloadIlgAsync(
