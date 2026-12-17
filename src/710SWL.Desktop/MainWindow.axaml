@@ -386,7 +386,7 @@
       <Border Grid.Row="5" Background="#000000" BorderBrush="#2E2E2E" BorderThickness="1">
         <Grid>
           <DataGrid x:Name="StationsGrid" AutoGenerateColumns="False" IsReadOnly="True"
-                    CanUserSortColumns="True" SelectionMode="Single"
+                    CanUserSortColumns="True" CanUserResizeColumns="True" SelectionMode="Single"
                     Background="#000000" Foreground="#F8FCF8"
                     GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#222222"
                     BorderThickness="0" HeadersVisibility="Column" FontSize="13"
@@ -394,11 +394,11 @@
             <DataGrid.Columns>
               <DataGridTextColumn Header="FREQ (kHz)" Binding="{Binding FrequencyKhz, StringFormat={}{0:F1}}" Width="86"/>
               <DataGridTextColumn Header="UTC" Binding="{Binding TimeWindow}" Width="86"/>
-              <DataGridTextColumn Header="STATION / BROADCASTER" Binding="{Binding StationName}" Width="230"/>
-              <DataGridTextColumn Header="LANG" Binding="{Binding LanguageDisplay}" Width="70"/>
-              <DataGridTextColumn Header="PWR" Binding="{Binding PowerKw}" Width="54"/>
-              <DataGridTextColumn Header="DIST (mi)" Binding="{Binding DistanceDisplay}" Width="76"/>
-              <DataGridTextColumn Header="TARGET" Binding="{Binding TargetDisplay}" Width="140"/>
+              <DataGridTextColumn Header="STATION / BROADCASTER" Binding="{Binding StationName}" Width="220"/>
+              <DataGridTextColumn Header="LANG" Binding="{Binding LanguageDisplay}" Width="92"/>
+              <DataGridTextColumn Header="KILOWATT" Binding="{Binding PowerDisplay}" Width="86"/>
+              <DataGridTextColumn Header="DIST (mi)" Binding="{Binding DistanceDisplay}" Width="86"/>
+              <DataGridTextColumn Header="TARGET" Binding="{Binding TargetDisplay}" Width="165"/>
               <DataGridTemplateColumn Header="LOCATION" SortMemberPath="TransmitterSite" Width="*">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
@@ -413,7 +413,7 @@
           </DataGrid>
 
           <DataGrid x:Name="FavoritesGrid" IsVisible="False" AutoGenerateColumns="False" IsReadOnly="True"
-                    CanUserSortColumns="True" SelectionMode="Single"
+                    CanUserSortColumns="True" CanUserResizeColumns="True" SelectionMode="Single"
                     Background="#000000" Foreground="#F8FCF8"
                     GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#222222"
                     BorderThickness="0" HeadersVisibility="Column" FontSize="13"

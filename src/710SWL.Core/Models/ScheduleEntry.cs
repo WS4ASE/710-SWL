@@ -24,6 +24,26 @@ namespace FT710Monitor.Core.Models
         public string CirafZones { get; set; } = "";
         public string Remarks { get; set; } = "";
 
+        public string PowerDisplay => FormatPowerKw(PowerKw);
+
+        public static string FormatPowerKw(string? raw)
+        {
+            string s = (raw ?? "").Trim();
+            if (string.IsNullOrEmpty(s) || s == "-")
+                return "";
+
+            if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double kw))
+            {
+                if (kw <= 0) return "";
+                string num = kw.ToString("0.######", CultureInfo.InvariantCulture);
+                if (num.StartsWith("0.", StringComparison.Ordinal))
+                    num = num[1..];
+                return $"{num} Kw";
+            }
+
+            return s;
+        }
+
         public string LanguageDisplay
         {
             get
@@ -33,38 +53,82 @@ namespace FT710Monitor.Core.Models
                     return "";
 
                 string upper = l.ToUpperInvariant();
-                if (upper == "DATA" || upper == "DATA:DATA")
-                    return "Data";
                 if (upper == "TIME" || upper == "TIME SIGNAL")
                     return "Time Signal";
 
                 if (upper.StartsWith("DATA:"))
                 {
                     string rest = l[5..].Trim();
-                    string restUpper = rest.ToUpperInvariant();
-                    if (restUpper.Contains("BEACON")) return "Beacon";
-                    if (restUpper.Contains("TIME")) return "Time Signal";
-                    if (restUpper.Contains("RADAR")) return "Radar";
-                    if (restUpper.Contains("FAX")) return "Fax";
-                    if (restUpper.Contains("MORSE")) return "Morse";
-                    if (restUpper.Contains("TELEX")) return "Telex";
-                    if (restUpper.Contains("EMAIL")) return "Email";
-                    if (restUpper.Contains("PULSE")) return "Pulse";
-                    if (restUpper.Contains("VOICE"))
-                    {
-                        var tokens = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                        string? spoken = tokens.FirstOrDefault(t =>
-                            !t.Equals("DATA", StringComparison.OrdinalIgnoreCase) &&
-                            !t.Equals("VOICE", StringComparison.OrdinalIgnoreCase) &&
-                            !t.Equals("SELCALL", StringComparison.OrdinalIgnoreCase) &&
-                            !t.Equals("SELCAL", StringComparison.OrdinalIgnoreCase));
-                        return spoken != null ? $"Voice ({spoken})" : "Voice";
-                    }
-                    return "Data";
+                    string? detected = DetectDataType(rest);
+                    if (detected != null) return detected;
+                    if (!string.IsNullOrEmpty(rest) && !rest.Equals("DATA", StringComparison.OrdinalIgnoreCase))
+                        return rest;
+                    return DetectDataType($"{StationName} {Remarks}") ?? "Data";
                 }
+
+                if (upper == "DATA" || upper == "-D")
+                    return DetectDataType($"{StationName} {Remarks}") ?? "Data";
 
                 return l;
             }
+        }
+
+        private static string? DetectDataType(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            string u = text.ToUpperInvariant();
+
+            if (u.Contains("TIME SIGNAL") || u.Contains("TIME STN") || u.Contains("STANDARD TIME") ||
+                Regex.IsMatch(u, @"\b(TIME|WWV|WWVH|WWVB|CHU|DCF77|JJY|BPM|RWM|RTZ|RBU|MSF|HBG|BPC|HLA|LOL)\b"))
+                return "Time Signal";
+            if (u.Contains("BEACON") || Regex.IsMatch(u, @"\b(BCN|NDB|DGPS)\b"))
+                return "Beacon";
+            if (u.Contains("WEFAX") || u.Contains("FAX"))
+                return "Fax";
+            if (u.Contains("NAVTEX"))
+                return "Navtex";
+            if (u.Contains("RADAR") || u.Contains("OTHR") || u.Contains("CODAR"))
+                return "Radar";
+            if (u.Contains("VOLMET"))
+                return "Volmet";
+            if (u.Contains("HFDL"))
+                return "HFDL";
+            if (u.Contains("STANAG"))
+                return "STANAG";
+            if (u.Contains("RTTY"))
+                return "RTTY";
+            if (u.Contains("ALE"))
+                return "ALE";
+            if (u.Contains("DRM"))
+                return "DRM";
+            if (u.Contains("SITOR"))
+                return "Sitor";
+            if (u.Contains("MORSE") || Regex.IsMatch(u, @"\bCW\b"))
+                return "Morse";
+            if (u.Contains("TELEX"))
+                return "Telex";
+            if (u.Contains("EMAIL"))
+                return "Email";
+            if (u.Contains("PULSE"))
+                return "Pulse";
+            if (u.Contains("JAMMING") || Regex.IsMatch(u, @"\bJAM\b"))
+                return "Jamming";
+            if (u.Contains("NUMBERS"))
+                return "Numbers";
+            if (u.Contains("MARKER"))
+                return "Marker";
+            if (u.Contains("VOICE"))
+            {
+                var tokens = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                string? spoken = tokens.FirstOrDefault(t =>
+                    !t.Equals("DATA", StringComparison.OrdinalIgnoreCase) &&
+                    !t.Equals("VOICE", StringComparison.OrdinalIgnoreCase) &&
+                    !t.Equals("SELCALL", StringComparison.OrdinalIgnoreCase) &&
+                    !t.Equals("SELCAL", StringComparison.OrdinalIgnoreCase));
+                return spoken != null ? $"Voice ({spoken})" : "Voice";
+            }
+
+            return null;
         }
 
         public string TargetDisplay => FormatTargetArea(TargetArea);

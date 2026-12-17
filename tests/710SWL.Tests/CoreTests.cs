@@ -64,5 +64,28 @@ namespace FT710Monitor.Tests
             double dist = MaidenheadCalculator.CalculateDistanceMiles(lat, lon, 51.5074, -0.1278);
             Assert.InRange(dist, 3600, 3800);
         }
+
+        [Theory]
+        [InlineData("0.200", ".2 Kw")]
+        [InlineData("0.050", ".05 Kw")]
+        [InlineData("100.000", "100 Kw")]
+        [InlineData("1.500", "1.5 Kw")]
+        [InlineData("0", "")]
+        [InlineData("", "")]
+        public void FormatPowerKw_FormatsWithoutLeadingOrTrailingZeros(string raw, string expected)
+        {
+            Assert.Equal(expected, ScheduleEntry.FormatPowerKw(raw));
+        }
+
+        [Theory]
+        [InlineData("DATA", "WWV", "", "Time Signal")]
+        [InlineData("DATA:DATA", "NDB", "Beacon", "Beacon")]
+        [InlineData("DATA:RTTY", "", "", "RTTY")]
+        [InlineData("-D", "DWD", "WEFAX", "Fax")]
+        public void LanguageDisplay_DetectsSubtypeFromStationOrRemarks(string lang, string station, string remarks, string expected)
+        {
+            var entry = new ScheduleEntry { Language = lang, StationName = station, Remarks = remarks };
+            Assert.Equal(expected, entry.LanguageDisplay);
+        }
     }
 }
