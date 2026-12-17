@@ -63,6 +63,8 @@ namespace FT710Monitor.Desktop
         private DateTimeOffset? _lastEibiModifiedUtc;
         private DateTimeOffset? _lastIlgModifiedUtc;
         private AppReleaseInfo? _availableUpdate;
+        private string _savedComPort = "";
+        private bool _autoConnectCat = false;
 
         private static readonly IBrush ActiveKeyBg = new SolidColorBrush(Color.Parse("#6064F8"));
         private static readonly IBrush ActiveKeyBorder = new SolidColorBrush(Color.Parse("#888CFF"));
@@ -89,6 +91,23 @@ namespace FT710Monitor.Desktop
             _clockTimer.Start();
             UpdateUtcClock();
 
+            PortCombo.SelectionChanged += (_, _) =>
+            {
+                if (_isInitializing) return;
+                if (PortCombo.SelectedItem is string p && !string.IsNullOrWhiteSpace(p))
+                    _savedComPort = p;
+                SaveSettings();
+            };
+            BaudCombo.SelectionChanged += (_, _) =>
+            {
+                if (!_isInitializing) SaveSettings();
+            };
+            Closing += (_, _) =>
+            {
+                SaveSettings();
+                DisconnectCat();
+            };
+
             LoadSettings();
             LoadFavorites();
             RefreshSerialPorts();
@@ -99,6 +118,10 @@ namespace FT710Monitor.Desktop
             _isInitializing = false;
             RefreshVfoDisplay();
             UpdateFilteredList();
+
+            if (_autoConnectCat && PortCombo.SelectedItem is string autoPort && !string.IsNullOrWhiteSpace(autoPort))
+                ConnectCat(autoPort);
+
             _ = CheckForUpdatesAsync();
         }
 
@@ -122,6 +145,25 @@ namespace FT710Monitor.Desktop
                 if (!File.Exists(SettingsFilePath)) return;
                 var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsFilePath));
                 if (settings == null) return;
+
+                _savedComPort = settings.ComPort ?? "";
+                _autoConnectCat = settings.AutoConnect;
+                if (settings.LastFrequencyKhz >= 30 && settings.LastFrequencyKhz <= 75000)
+                    _currentFreqKhz = settings.LastFrequencyKhz;
+                if (!string.IsNullOrWhiteSpace(settings.LastMode))
+                    _modeA = settings.LastMode;
+
+                if (!string.IsNullOrWhiteSpace(settings.BaudRate))
+                {
+                    foreach (var item in BaudCombo.Items.OfType<ComboBoxItem>())
+                    {
+                        if (string.Equals(item.Content?.ToString(), settings.BaudRate, StringComparison.OrdinalIgnoreCase))
+                        {
+                            BaudCombo.SelectedItem = item;
+                            break;
+                        }
+                    }
+                }
 
                 if (!string.IsNullOrWhiteSpace(settings.GridSquare))
                     GridSquareBox.Text = settings.GridSquare;
@@ -157,8 +199,11 @@ namespace FT710Monitor.Desktop
                 Directory.CreateDirectory(_platform.ConfigDirectory);
                 var settings = new AppSettings
                 {
-                    ComPort = PortCombo.SelectedItem as string ?? "",
+                    ComPort = PortCombo.SelectedItem as string ?? _savedComPort,
                     BaudRate = (BaudCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "38400",
+                    AutoConnect = _autoConnectCat,
+                    LastFrequencyKhz = _currentFreqKhz,
+                    LastMode = _modeA,
                     ToleranceKhz = (ToleranceCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "0",
                     GridSquare = _homeGrid,
                     ShowAllHours = IgnoreTimeCheck.IsChecked == true,
@@ -258,29 +303,46 @@ namespace FT710Monitor.Desktop
 
         private void RefreshSerialPorts()
         {
+            string preferred = PortCombo.SelectedItem as string ?? _savedComPort;
             string[] ports = Ft710Protocol.GetOrderedSerialPorts();
             PortCombo.ItemsSource = ports;
-            if (ports.Length > 0 && PortCombo.SelectedIndex < 0)
+
+            if (!string.IsNullOrWhiteSpace(preferred))
+            {
+                string? match = ports.FirstOrDefault(p => string.Equals(p, preferred, StringComparison.OrdinalIgnoreCase));
+                if (match != null)
+                {
+                    PortCombo.SelectedItem = match;
+                    return;
+                }
+            }
+
+            if (ports.Length > 0)
                 PortCombo.SelectedIndex = 0;
         }
 
         private void RefreshPortsBtn_Click(object? sender, RoutedEventArgs e) => RefreshSerialPorts();
 
-        private void ConnectBtn_Click(object? sender, RoutedEventArgs e)
+        private void DisconnectCat()
         {
-            if (_serialPort != null && _serialPort.IsOpen)
+            _pollTimer.Stop();
+            if (_serialPort != null)
             {
-                _pollTimer.Stop();
-                _serialPort.Close();
-                _serialPort.Dispose();
+                try
+                {
+                    if (_serialPort.IsOpen) _serialPort.Close();
+                    _serialPort.Dispose();
+                }
+                catch { }
                 _serialPort = null;
-                CatBadgeText.Text = "CAT STANDBY";
-                CatLed.Fill = new SolidColorBrush(Color.Parse("#555555"));
-                ConnectBtn.Content = "CONNECT";
-                return;
             }
+            CatBadgeText.Text = "CAT STANDBY";
+            CatLed.Fill = new SolidColorBrush(Color.Parse("#555555"));
+            ConnectBtn.Content = "CONNECT";
+        }
 
-            if (PortCombo.SelectedItem is not string portName) return;
+        private void ConnectCat(string portName)
+        {
             try
             {
                 int baud = int.Parse((BaudCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "38400");
@@ -297,12 +359,29 @@ namespace FT710Monitor.Desktop
                 CatBadgeText.Text = $"CAT ONLINE ({portName})";
                 CatLed.Fill = new SolidColorBrush(Color.Parse("#00E676"));
                 ConnectBtn.Content = "DISCONNECT";
+                _savedComPort = portName;
+                _autoConnectCat = true;
+                SaveSettings();
                 ReadRadioState();
             }
             catch (Exception ex)
             {
                 StatusText.Text = $"CAT failed: {ex.Message}";
             }
+        }
+
+        private void ConnectBtn_Click(object? sender, RoutedEventArgs e)
+        {
+            if (_serialPort != null && _serialPort.IsOpen)
+            {
+                _autoConnectCat = false;
+                DisconnectCat();
+                SaveSettings();
+                return;
+            }
+
+            if (PortCombo.SelectedItem is not string portName) return;
+            ConnectCat(portName);
         }
 
         private void ReadRadioState()
