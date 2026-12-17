@@ -248,7 +248,7 @@ namespace FT710Monitor.Core.Schedules
         {
             double miles = MaidenheadCalculator.CalculateDistanceMiles(homeLat, homeLon, targetLat, targetLon);
             double bearingDeg = MaidenheadCalculator.CalculateBearingDeg(homeLat, homeLon, targetLat, targetLon);
-            return ($"{miles:N0}", $"{(int)Math.Round(bearingDeg) % 360:D3}°");
+            return ($"{miles:N0} mi", $"{(int)Math.Round(bearingDeg) % 360:D3}°");
         }
 
         private static List<ScheduleEntry> ParseEibiFixedWidthLines(List<string> lines)
