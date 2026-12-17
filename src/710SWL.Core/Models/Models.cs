@@ -7,6 +7,7 @@ namespace FT710Monitor.Core.Models
         public string ComPort { get; set; } = "";
         public string BaudRate { get; set; } = "38400";
         public bool AutoConnect { get; set; } = false;
+        public bool InitialSetupCompleted { get; set; } = false;
         public double LastFrequencyKhz { get; set; } = 0;
         public string LastMode { get; set; } = "USB";
         public string ToleranceKhz { get; set; } = "0";

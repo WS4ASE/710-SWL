@@ -111,5 +111,111 @@ namespace FT710Monitor.Core.Radio
 
             return ports.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToArray();
         }
+
+        public sealed class SerialPortCandidate
+        {
+            public string PortName { get; init; } = "";
+            public string FriendlyName { get; init; } = "";
+            public bool IsEnhanced { get; init; }
+            public bool IsVerifiedCat { get; init; }
+            public string DisplayLabel => string.IsNullOrEmpty(FriendlyName) ? PortName : $"{PortName} — {FriendlyName}";
+            public override string ToString() => DisplayLabel;
+        }
+
+        public static List<SerialPortCandidate> GetSerialPortCandidates(bool probeCat = false, int baudRate = 38400)
+        {
+            string[] ports = GetOrderedSerialPorts();
+            var friendlyMap = GetWindowsFriendlyPortNames();
+            var list = new List<SerialPortCandidate>(ports.Length);
+
+            foreach (string port in ports)
+            {
+                friendlyMap.TryGetValue(port, out string? friendly);
+                friendly ??= "";
+                bool isEnhanced = friendly.Contains("Enhanced", StringComparison.OrdinalIgnoreCase)
+                                  || port.Contains("SLAB_USBtoUART", StringComparison.OrdinalIgnoreCase);
+
+                bool verified = false;
+                if (probeCat && (isEnhanced || ports.Length <= 6))
+                {
+                    verified = ProbeYaesuCat(port, baudRate);
+                    if (verified) isEnhanced = true;
+                }
+
+                list.Add(new SerialPortCandidate
+                {
+                    PortName = port,
+                    FriendlyName = friendly,
+                    IsEnhanced = isEnhanced,
+                    IsVerifiedCat = verified
+                });
+            }
+
+            return list
+                .OrderByDescending(c => c.IsVerifiedCat)
+                .ThenByDescending(c => c.IsEnhanced)
+                .ThenBy(c => c.PortName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private static bool ProbeYaesuCat(string portName, int baudRate)
+        {
+            try
+            {
+                using var sp = new SerialPort(portName, baudRate, Parity.None, 8, StopBits.One)
+                {
+                    ReadTimeout = 150,
+                    WriteTimeout = 150,
+                    NewLine = ";",
+                    DtrEnable = false,
+                    RtsEnable = true
+                };
+                sp.Open();
+                sp.DiscardInBuffer();
+                sp.Write("FA;ID;");
+                Thread.Sleep(70);
+                string resp = sp.ReadExisting();
+                return resp.Contains("FA", StringComparison.Ordinal) || resp.Contains("ID", StringComparison.Ordinal);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static Dictionary<string, string> GetWindowsFriendlyPortNames()
+        {
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                return map;
+
+            try
+            {
+                using var usbKey = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\USB");
+                if (usbKey == null) return map;
+
+                foreach (string vidPid in usbKey.GetSubKeyNames())
+                {
+                    using var devKey = usbKey.OpenSubKey(vidPid);
+                    if (devKey == null) continue;
+                    foreach (string inst in devKey.GetSubKeyNames())
+                    {
+                        using var instKey = devKey.OpenSubKey(inst);
+                        if (instKey == null) continue;
+                        string? friendly = instKey.GetValue("FriendlyName") as string;
+                        using var paramKey = instKey.OpenSubKey("Device Parameters");
+                        string? portName = paramKey?.GetValue("PortName") as string;
+                        if (!string.IsNullOrWhiteSpace(portName) && !string.IsNullOrWhiteSpace(friendly))
+                            map[portName.Trim()] = friendly.Trim();
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore registry access issues
+            }
+
+            return map;
+        }
     }
 }

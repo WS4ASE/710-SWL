@@ -65,6 +65,7 @@ namespace FT710Monitor.Desktop
         private AppReleaseInfo? _availableUpdate;
         private string _savedComPort = "";
         private bool _autoConnectCat = false;
+        private bool _initialSetupCompleted = false;
         private DateTime _lastCatResponseUtc = DateTime.MinValue;
         private string _connectedPortName = "";
 
@@ -144,8 +145,14 @@ namespace FT710Monitor.Desktop
             if (VersionText != null)
                 VersionText.Text = $"710 SWL v{AppUpdater.GetCurrentVersionString()}";
 
-            if (_autoConnectCat && PortCombo.SelectedItem is string autoPort && !string.IsNullOrWhiteSpace(autoPort))
+            if (!File.Exists(SettingsFilePath) || !_initialSetupCompleted)
+            {
+                OpenInitialSetupWizard();
+            }
+            else if (_autoConnectCat && PortCombo.SelectedItem is string autoPort && !string.IsNullOrWhiteSpace(autoPort))
+            {
                 ConnectCat(autoPort);
+            }
 
             _ = CheckForUpdatesAsync();
         }
@@ -173,6 +180,7 @@ namespace FT710Monitor.Desktop
 
                 _savedComPort = settings.ComPort ?? "";
                 _autoConnectCat = settings.AutoConnect;
+                _initialSetupCompleted = settings.InitialSetupCompleted || !string.IsNullOrWhiteSpace(settings.ComPort);
                 if (settings.LastFrequencyKhz >= 30 && settings.LastFrequencyKhz <= 75000)
                     _currentFreqKhz = settings.LastFrequencyKhz;
                 if (!string.IsNullOrWhiteSpace(settings.LastMode))
@@ -227,6 +235,7 @@ namespace FT710Monitor.Desktop
                     ComPort = PortCombo.SelectedItem as string ?? _savedComPort,
                     BaudRate = (BaudCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "38400",
                     AutoConnect = _autoConnectCat,
+                    InitialSetupCompleted = _initialSetupCompleted,
                     LastFrequencyKhz = _currentFreqKhz,
                     LastMode = _modeA,
                     ToleranceKhz = (ToleranceCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "0",
@@ -1447,6 +1456,137 @@ namespace FT710Monitor.Desktop
             if (!string.IsNullOrEmpty(_availableUpdate.HtmlUrl))
             {
                 try { _platform.OpenUrl(_availableUpdate.HtmlUrl); } catch { }
+            }
+        }
+
+        private void OpenSetupWizardBtn_Click(object? sender, RoutedEventArgs e)
+        {
+            CloseSettingsBtn_Click(sender, e);
+            OpenInitialSetupWizard();
+        }
+
+        private void OpenInitialSetupWizard()
+        {
+            if (InitialSetupOverlay == null) return;
+
+            // Default baud to 38400 (index 2) or current selection
+            string currentBaud = (BaudCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "38400";
+            foreach (var item in SetupBaudCombo.Items.OfType<ComboBoxItem>())
+            {
+                if (string.Equals(item.Content?.ToString(), currentBaud, StringComparison.OrdinalIgnoreCase))
+                {
+                    SetupBaudCombo.SelectedItem = item;
+                    break;
+                }
+            }
+
+            SetupIlgUserBox.Text = IlgUsernameBox.Text ?? "";
+            SetupIlgPassBox.Text = IlgPasswordBox.Text ?? "";
+            SetupIlgEdCombo.SelectedIndex = IlgEditionCombo.SelectedIndex >= 0 ? IlgEditionCombo.SelectedIndex : 0;
+
+            InitialSetupOverlay.IsVisible = true;
+            _ = ScanSetupPortsAsync();
+        }
+
+        private async Task ScanSetupPortsAsync()
+        {
+            try
+            {
+                int baud = int.Parse((SetupBaudCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "38400");
+                SetupPortStatusText.Text = $"Scanning for Enhanced COM Port @ {baud} baud...";
+                var candidates = await Task.Run(() => Ft710Protocol.GetSerialPortCandidates(probeCat: true, baudRate: baud));
+                SetupPortCombo.ItemsSource = candidates;
+
+                if (candidates.Count > 0)
+                {
+                    var best = candidates[0];
+                    if (!string.IsNullOrWhiteSpace(_savedComPort))
+                    {
+                        var saved = candidates.FirstOrDefault(c => string.Equals(c.PortName, _savedComPort, StringComparison.OrdinalIgnoreCase));
+                        if (saved != null && !best.IsVerifiedCat && !best.IsEnhanced)
+                            best = saved;
+                    }
+
+                    SetupPortCombo.SelectedItem = best;
+
+                    if (best.IsVerifiedCat)
+                        SetupPortStatusText.Text = $"Detected live FT-710 CAT on {best.PortName} @ {baud} baud. Confirm below.";
+                    else if (best.IsEnhanced)
+                        SetupPortStatusText.Text = $"Auto-selected Enhanced COM Port: {best.PortName} @ {baud} baud. Please confirm.";
+                    else
+                        SetupPortStatusText.Text = $"Selected {best.PortName} @ {baud} baud (no Enhanced label detected—verify your port).";
+                }
+                else
+                {
+                    SetupPortStatusText.Text = "No serial ports detected. Connect your FT-710 USB cable and click SCAN.";
+                }
+            }
+            catch (Exception ex)
+            {
+                SetupPortStatusText.Text = $"Port scan error: {ex.Message}";
+            }
+        }
+
+        private void SetupScanBtn_Click(object? sender, RoutedEventArgs e)
+        {
+            _ = ScanSetupPortsAsync();
+        }
+
+        private void SetupDbCombo_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+        {
+            if (SetupIlgPanel == null || SetupDbCombo == null) return;
+            string? tag = (SetupDbCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString();
+            SetupIlgPanel.IsVisible = string.Equals(tag, "ILG", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void SetupSkipBtn_Click(object? sender, RoutedEventArgs e)
+        {
+            _initialSetupCompleted = true;
+            SaveSettings();
+            InitialSetupOverlay.IsVisible = false;
+        }
+
+        private void SetupConfirmBtn_Click(object? sender, RoutedEventArgs e)
+        {
+            string baudStr = (SetupBaudCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "38400";
+            foreach (var item in BaudCombo.Items.OfType<ComboBoxItem>())
+            {
+                if (string.Equals(item.Content?.ToString(), baudStr, StringComparison.OrdinalIgnoreCase))
+                {
+                    BaudCombo.SelectedItem = item;
+                    break;
+                }
+            }
+
+            if (SetupPortCombo.SelectedItem is Ft710Protocol.SerialPortCandidate cand && !string.IsNullOrWhiteSpace(cand.PortName))
+            {
+                _savedComPort = cand.PortName;
+                RefreshSerialPorts();
+            }
+
+            _autoConnectCat = SetupAutoConnectCheck.IsChecked == true;
+            _initialSetupCompleted = true;
+
+            string dbTag = (SetupDbCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "EIBI";
+            if (string.Equals(dbTag, "ILG", StringComparison.OrdinalIgnoreCase))
+            {
+                IlgUsernameBox.Text = SetupIlgUserBox.Text?.Trim() ?? "";
+                IlgPasswordBox.Text = SetupIlgPassBox.Text ?? "";
+                IlgEditionCombo.SelectedIndex = SetupIlgEdCombo.SelectedIndex >= 0 ? SetupIlgEdCombo.SelectedIndex : 0;
+            }
+
+            SaveSettings();
+            InitialSetupOverlay.IsVisible = false;
+
+            if (_autoConnectCat && !string.IsNullOrWhiteSpace(_savedComPort))
+                ConnectCat(_savedComPort);
+
+            if (SetupDownloadDbCheck.IsChecked == true)
+            {
+                if (string.Equals(dbTag, "ILG", StringComparison.OrdinalIgnoreCase))
+                    DownloadIlgBtn_Click(this, new RoutedEventArgs());
+                else
+                    DownloadEibiBtn_Click(this, new RoutedEventArgs());
             }
         }
     }
