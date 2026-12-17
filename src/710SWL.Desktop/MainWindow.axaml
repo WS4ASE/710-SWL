@@ -327,7 +327,7 @@
 
       <!-- ROW 3: STATUS, QUICK FILTERS & SETTINGS BAR -->
       <Border Grid.Row="3" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" Padding="8,5" Margin="0,0,0,5">
-        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto">
           <Button Grid.Column="0" Classes="ftSeg" Margin="0" Click="ConnectBtn_Click">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <Ellipse x:Name="CatLed" Width="8" Height="8" Fill="#555555" Margin="0,0,6,0"/>
@@ -337,7 +337,9 @@
           <Button x:Name="QuickSpanBtn" Grid.Column="1" Content="SPAN: ±0 kHz" Classes="ftSeg" Click="QuickSpanBtn_Click"/>
           <Button x:Name="QuickAllHoursBtn" Grid.Column="2" Content="Current" Classes="ftSeg" Click="QuickAllHoursBtn_Click"/>
           <TextBlock x:Name="StatusText" Grid.Column="3" Text="Ready." IsVisible="False"/>
-          <Button x:Name="SettingsToggleBtn" Grid.Column="4" Content="SETTINGS ☰" Classes="ftSeg" Margin="0" Padding="12,4" Click="SettingsToggleBtn_Click"/>
+          <Button x:Name="AppUpdateBadgeBtn" Grid.Column="4" Content="UPDATE" IsVisible="False" Classes="ftSeg" Margin="0,0,6,0" Padding="10,4"
+                  Background="#2B1600" BorderBrush="#F88000" Foreground="#F88000" Click="AppUpdateBadgeBtn_Click"/>
+          <Button x:Name="SettingsToggleBtn" Grid.Column="5" Content="SETTINGS ☰" Classes="ftSeg" Margin="0" Padding="12,4" Click="SettingsToggleBtn_Click"/>
         </Grid>
       </Border>
 
@@ -467,9 +469,20 @@
                 <TextBlock Text="SCHEDULE SOURCE" Foreground="#F88000" FontWeight="Bold" FontSize="12"/>
                 <TextBlock x:Name="ScheduleSourceInfoText" Text="Embedded EiBi Schedule" Foreground="#E4E4E4" FontSize="12" TextWrapping="Wrap"/>
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <Button Content="LOAD FILE (.csv/.txt/.dbf/.zip)" Classes="ftSeg" Margin="0" Click="LoadScheduleFileBtn_Click"/>
+                  <Button Content="DOWNLOAD EIBI" Classes="ftSeg" Margin="0" Click="DownloadEibiBtn_Click"/>
+                  <Button Content="LOAD FILE" Classes="ftSeg" Margin="0" Click="LoadScheduleFileBtn_Click"/>
                   <Button Content="RESET EIBI" Classes="ftSeg" Margin="0" Click="ResetEibiBtn_Click"/>
                 </StackPanel>
+                <TextBlock Text="ILGRadio Auto-Download" Foreground="#D0D0D0" FontWeight="Bold" FontSize="11.5" Margin="0,4,0,0"/>
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+                  <TextBox x:Name="IlgUsernameBox" Grid.Row="0" Grid.Column="0" Watermark="ILG Username" Background="#000000" Foreground="#F8FCF8" BorderBrush="#383838" Padding="6,3" Margin="0,0,6,6"/>
+                  <TextBox x:Name="IlgPasswordBox" Grid.Row="0" Grid.Column="1" Watermark="ILG Password" PasswordChar="●" Background="#000000" Foreground="#F8FCF8" BorderBrush="#383838" Padding="6,3" Margin="0,0,0,6"/>
+                  <ComboBox x:Name="IlgEditionCombo" Grid.Row="1" Grid.Column="0" SelectedIndex="0" HorizontalAlignment="Stretch" Margin="0,0,6,0">
+                    <ComboBoxItem Content="Edition A (Full)" Tag="A"/>
+                    <ComboBoxItem Content="Edition B (Broadcast)" Tag="B"/>
+                  </ComboBox>
+                  <Button Grid.Row="1" Grid.Column="1" Content="DOWNLOAD ILG" Classes="ftSeg" Margin="0" HorizontalAlignment="Stretch" Click="DownloadIlgBtn_Click"/>
+                </Grid>
               </StackPanel>
             </Border>
 

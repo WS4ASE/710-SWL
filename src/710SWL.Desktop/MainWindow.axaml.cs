@@ -16,6 +16,7 @@ using FT710Monitor.Core.Models;
 using FT710Monitor.Core.Platform;
 using FT710Monitor.Core.Radio;
 using FT710Monitor.Core.Schedules;
+using FT710Monitor.Core.Updates;
 using Shapes = Avalonia.Controls.Shapes;
 
 namespace FT710Monitor.Desktop
@@ -59,6 +60,9 @@ namespace FT710Monitor.Desktop
         private double? _spectrumHoverX = null;
         private Shapes.Line? _spectrumHoverLine = null;
         private bool _isSettingsOpen = false;
+        private DateTimeOffset? _lastEibiModifiedUtc;
+        private DateTimeOffset? _lastIlgModifiedUtc;
+        private AppReleaseInfo? _availableUpdate;
 
         private static readonly IBrush ActiveKeyBg = new SolidColorBrush(Color.Parse("#6064F8"));
         private static readonly IBrush ActiveKeyBorder = new SolidColorBrush(Color.Parse("#888CFF"));
@@ -95,6 +99,7 @@ namespace FT710Monitor.Desktop
             _isInitializing = false;
             RefreshVfoDisplay();
             UpdateFilteredList();
+            _ = CheckForUpdatesAsync();
         }
 
         private void ClockTimer_Tick(object? sender, EventArgs e)
@@ -124,6 +129,11 @@ namespace FT710Monitor.Desktop
                 _showFullBand = settings.ShowFullBand;
                 _activeBandBank = string.IsNullOrWhiteSpace(settings.BandBank) ? "SWL" : settings.BandBank;
                 _customSchedulePath = settings.CustomSchedulePath ?? "";
+                _lastEibiModifiedUtc = settings.LastEibiModifiedUtc;
+                _lastIlgModifiedUtc = settings.LastIlgModifiedUtc;
+                IlgUsernameBox.Text = settings.IlgUsername ?? "";
+                IlgPasswordBox.Text = _platform.UnprotectSecret(settings.IlgPasswordProtected ?? "");
+                IlgEditionCombo.SelectedIndex = string.Equals(settings.IlgEdition, "B", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
 
                 foreach (var item in ToleranceCombo.Items.OfType<ComboBoxItem>())
                 {
@@ -154,7 +164,12 @@ namespace FT710Monitor.Desktop
                     ShowAllHours = IgnoreTimeCheck.IsChecked == true,
                     BandBank = _activeBandBank,
                     ShowFullBand = _showFullBand,
-                    CustomSchedulePath = _customSchedulePath
+                    CustomSchedulePath = _customSchedulePath,
+                    LastEibiModifiedUtc = _lastEibiModifiedUtc,
+                    LastIlgModifiedUtc = _lastIlgModifiedUtc,
+                    IlgUsername = IlgUsernameBox.Text?.Trim() ?? "",
+                    IlgPasswordProtected = _platform.ProtectSecret(IlgPasswordBox.Text ?? ""),
+                    IlgEdition = (IlgEditionCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "A"
                 };
                 File.WriteAllText(SettingsFilePath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
             }
@@ -1153,6 +1168,82 @@ namespace FT710Monitor.Desktop
             SaveSettings();
             LoadEmbeddedSchedule();
             UpdateFilteredList();
+        }
+
+        private async void DownloadEibiBtn_Click(object? sender, RoutedEventArgs e)
+        {
+            try
+            {
+                ScheduleSourceInfoText.Text = "Downloading EiBi schedule...";
+                var res = await ScheduleDownloader.DownloadEibiAsync(_platform.CacheDirectory, _lastEibiModifiedUtc);
+                if (res.Success && res.Entries.Count > 0)
+                {
+                    _allEntries = res.Entries;
+                    _customSchedulePath = res.CachedFilePath;
+                    _lastEibiModifiedUtc = res.LastModifiedUtc;
+                    RecalculateAllPaths();
+                    SaveSettings();
+                    UpdateFilteredList();
+                }
+                ScheduleSourceInfoText.Text = res.Message;
+            }
+            catch (Exception ex)
+            {
+                ScheduleSourceInfoText.Text = $"EiBi download failed: {ex.Message}";
+            }
+        }
+
+        private async void DownloadIlgBtn_Click(object? sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string user = IlgUsernameBox.Text?.Trim() ?? "";
+                string pass = IlgPasswordBox.Text ?? "";
+                string ed = (IlgEditionCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "A";
+                SaveSettings();
+
+                ScheduleSourceInfoText.Text = $"Downloading ILGRadio Edition {ed}...";
+                var res = await ScheduleDownloader.DownloadIlgAsync(user, pass, ed, _platform.CacheDirectory, _lastIlgModifiedUtc);
+                if (res.Success && res.Entries.Count > 0)
+                {
+                    _allEntries = res.Entries;
+                    _customSchedulePath = res.CachedFilePath;
+                    _lastIlgModifiedUtc = res.LastModifiedUtc;
+                    RecalculateAllPaths();
+                    SaveSettings();
+                    UpdateFilteredList();
+                }
+                ScheduleSourceInfoText.Text = res.Message;
+            }
+            catch (Exception ex)
+            {
+                ScheduleSourceInfoText.Text = $"ILGRadio download failed: {ex.Message}";
+            }
+        }
+
+        private async Task CheckForUpdatesAsync()
+        {
+            try
+            {
+                _availableUpdate = await AppUpdater.CheckForUpdateAsync();
+                if (_availableUpdate != null && AppUpdateBadgeBtn != null)
+                {
+                    AppUpdateBadgeBtn.Content = $"UPDATE {_availableUpdate.TagName}";
+                    AppUpdateBadgeBtn.IsVisible = true;
+                }
+            }
+            catch
+            {
+                // Ignore offline update check failures
+            }
+        }
+
+        private void AppUpdateBadgeBtn_Click(object? sender, RoutedEventArgs e)
+        {
+            if (_availableUpdate != null && !string.IsNullOrEmpty(_availableUpdate.HtmlUrl))
+            {
+                try { _platform.OpenUrl(_availableUpdate.HtmlUrl); } catch { }
+            }
         }
     }
 }
