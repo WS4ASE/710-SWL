@@ -208,7 +208,8 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock x:Name="SpectrumHoverText" Text="" Foreground="#88A4FF" FontFamily="Consolas, monospace" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0"/>
               <TextBlock Text="SPAN" Foreground="#E4E4E4" FontWeight="Bold" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
-              <Button x:Name="SpecSpan25Btn" Content="±25k" Tag="25" Classes="ftSeg" Margin="0" Padding="7,2" FontSize="11" Click="SpectrumSpanBtn_Click"/>
+              <Button x:Name="SpecSpan10Btn" Content="±10k" Tag="10" Classes="ftSeg" Margin="0" Padding="7,2" FontSize="11" Click="SpectrumSpanBtn_Click"/>
+              <Button x:Name="SpecSpan25Btn" Content="±25k" Tag="25" Classes="ftSeg" Padding="7,2" FontSize="11" Click="SpectrumSpanBtn_Click"/>
               <Button x:Name="SpecSpan50Btn" Content="±50k" Tag="50" Classes="ftSeg" Padding="7,2" FontSize="11" Click="SpectrumSpanBtn_Click"/>
               <Button x:Name="SpecSpan100Btn" Content="±100k" Tag="100" Classes="ftSeg" Padding="7,2" FontSize="11" Click="SpectrumSpanBtn_Click"/>
               <Button x:Name="SpecSpan250Btn" Content="±250k" Tag="250" Classes="ftSeg" Padding="7,2" FontSize="11" Click="SpectrumSpanBtn_Click"/>

@@ -639,7 +639,7 @@ namespace FT710Monitor.Desktop
 
         private void UpdateSpectrumSpanButtons()
         {
-            Button?[] buttons = { SpecSpan25Btn, SpecSpan50Btn, SpecSpan100Btn, SpecSpan250Btn, SpecSpan500Btn };
+            Button?[] buttons = { SpecSpan10Btn, SpecSpan25Btn, SpecSpan50Btn, SpecSpan100Btn, SpecSpan250Btn, SpecSpan500Btn };
             foreach (var btn in buttons)
             {
                 if (btn == null) continue;
@@ -759,7 +759,7 @@ namespace FT710Monitor.Desktop
                 SpectrumCanvas.Children.Add(new Shapes.Line { StartPoint = new Point(0, y), EndPoint = new Point(w, y), Stroke = gridBrush, StrokeThickness = 1 });
             }
 
-            double tickStepKhz = _spectrumSpanKhz <= 25 ? 5 : _spectrumSpanKhz <= 50 ? 10 : _spectrumSpanKhz <= 100 ? 25 : _spectrumSpanKhz <= 250 ? 50 : 100;
+            double tickStepKhz = _spectrumSpanKhz <= 10 ? 2 : _spectrumSpanKhz <= 25 ? 5 : _spectrumSpanKhz <= 50 ? 10 : _spectrumSpanKhz <= 100 ? 25 : _spectrumSpanKhz <= 250 ? 50 : 100;
             for (double fk = Math.Ceiling(minKhz / tickStepKhz) * tickStepKhz; fk <= maxKhz; fk += tickStepKhz)
             {
                 if (fk < 0) continue;
