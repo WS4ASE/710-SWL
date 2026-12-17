@@ -180,6 +180,7 @@ jobs:
             PRE_FLAG="--latest"
           fi
           gh release create "$TAG" all-assets/* \
+            -R "${{ github.repository }}" \
             --title "710 SWL $TAG (Cross-Platform)" \
             --notes "Cross-platform .NET 10 + Avalonia UI build for Windows (x64 Setup.exe), Linux (x64 & arm64 .tar.gz), and macOS (Apple Silicon & Intel .app .zip)." \
             $PRE_FLAG
