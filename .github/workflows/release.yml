@@ -67,7 +67,7 @@ jobs:
         env:
           VER: ${{ needs.meta-and-test.outputs.version }}
         run: |
-          dotnet publish src/710SWL.Desktop/710SWL.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist/win-x64-publish
+          dotnet publish src/710SWL.Desktop/710SWL.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true "-p:Version=$env:VER" -o dist/win-x64-publish
           $iscc = (Get-Command "ISCC.exe" -ErrorAction SilentlyContinue)?.Source
           if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
           & $iscc "/DAppVersion=$env:VER" "/DSourceDir=..\dist\win-x64-publish" "/DOutputDir=..\dist" "installer\710SWL.iss"
@@ -98,7 +98,7 @@ jobs:
         run: |
           mkdir -p dist
           for RID in linux-x64 linux-arm64; do
-            dotnet publish src/710SWL.Desktop/710SWL.Desktop.csproj -c Release -r "$RID" --self-contained true -p:PublishSingleFile=true -o "publish/$RID"
+            dotnet publish src/710SWL.Desktop/710SWL.Desktop.csproj -c Release -r "$RID" --self-contained true -p:PublishSingleFile=true "-p:Version=${VER}" -o "publish/$RID"
             cp Assets/710SWL.ico "publish/$RID/"
             TAR="710SWL-v${VER}-${RID}.tar.gz"
             tar -czf "dist/$TAR" -C "publish/$RID" .
@@ -126,7 +126,7 @@ jobs:
         run: |
           mkdir -p dist
           for RID in osx-arm64 osx-x64; do
-            dotnet publish src/710SWL.Desktop/710SWL.Desktop.csproj -c Release -r "$RID" --self-contained true -o "publish/$RID"
+            dotnet publish src/710SWL.Desktop/710SWL.Desktop.csproj -c Release -r "$RID" --self-contained true -p:PublishSingleFile=true "-p:Version=${VER}" -o "publish/$RID"
             APP_DIR="stage_${RID}/710 SWL.app"
             mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
             cp -R "publish/$RID/"* "$APP_DIR/Contents/MacOS/"

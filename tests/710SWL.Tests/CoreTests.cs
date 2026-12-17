@@ -87,5 +87,17 @@ namespace FT710Monitor.Tests
             var entry = new ScheduleEntry { Language = lang, StationName = station, Remarks = remarks };
             Assert.Equal(expected, entry.LanguageDisplay);
         }
+
+        [Theory]
+        [InlineData("v2.0.0-alpha.9", "v2.0.0-alpha.8", 1)]
+        [InlineData("v2.0.0-alpha.10", "v2.0.0-alpha.9", 1)]
+        [InlineData("v2.0.0", "v2.0.0-alpha.9", 1)]
+        [InlineData("v2.0.0-alpha.8", "v2.0.0-alpha.8", 0)]
+        [InlineData("v2.0.0-alpha.8", "v2.0.0-alpha.9", -1)]
+        public void AppUpdater_CompareSemVer_OrdersPrereleasesAndStableCorrectly(string a, string b, int expectedSign)
+        {
+            int cmp = FT710Monitor.Core.Updates.AppUpdater.CompareSemVer(a, b);
+            Assert.Equal(expectedSign, Math.Sign(cmp));
+        }
     }
 }

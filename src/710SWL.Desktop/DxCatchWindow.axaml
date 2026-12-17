@@ -58,7 +58,7 @@
           <DataGridTextColumn Header="FREQ (kHz)" Binding="{Binding FrequencyKhz, StringFormat={}{0:F1}}" Width="88"/>
           <DataGridTextColumn Header="UTC" Binding="{Binding TimeWindow}" Width="88"/>
           <DataGridTextColumn Header="STATION / BROADCASTER" Binding="{Binding StationName}" Width="225"/>
-          <DataGridTextColumn Header="LANG" Binding="{Binding LanguageDisplay}" Width="92"/>
+          <DataGridTextColumn Header="Language" Binding="{Binding LanguageDisplay}" Width="100"/>
           <DataGridTextColumn Header="Power (Kw)" Binding="{Binding PowerDisplay}" Width="90"/>
           <DataGridTextColumn Header="Distance (mi)" Binding="{Binding DistanceDisplay}" Width="100"/>
           <DataGridTextColumn Header="TARGET" Binding="{Binding TargetDisplay}" Width="165"/>

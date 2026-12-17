@@ -164,13 +164,20 @@
                 </Grid>
               </StackPanel>
 
-            <!-- Sub-VFO Row: Day/UTC Clock (left/middle) + Lower VFO (right) -->
+            <!-- Sub-VFO Row: Day/UTC Clock + CAT Status (left/middle) + Lower VFO (right) -->
             <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
-              <Border Grid.Column="0" Background="#080408" BorderBrush="#343434" BorderThickness="1" Padding="12,5"
-                      VerticalAlignment="Center" HorizontalAlignment="Stretch" Margin="8,0,16,0">
-                <TextBlock x:Name="UtcClockText" Text="MON 00:00:00Z" Foreground="#E4E4E4" FontFamily="Consolas, monospace"
-                           FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-              </Border>
+              <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0,12,0">
+                <Border Background="#080408" BorderBrush="#343434" BorderThickness="1" Padding="12,5" VerticalAlignment="Center">
+                  <TextBlock x:Name="UtcClockText" Text="MON 00:00:00Z" Foreground="#E4E4E4" FontFamily="Consolas, monospace"
+                             FontSize="19" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <Button Classes="ftSeg" Margin="8,0,0,0" Padding="10,6" VerticalAlignment="Center" Click="ConnectBtn_Click">
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse x:Name="CatLed" Width="8" Height="8" Fill="#555555" Margin="0,0,6,0"/>
+                    <TextBlock x:Name="CatBadgeText" Text="CAT STANDBY" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12"/>
+                  </StackPanel>
+                </Button>
+              </StackPanel>
 
               <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <StackPanel VerticalAlignment="Center" Margin="0,0,10,0" Cursor="Hand"
@@ -324,25 +331,17 @@
         </Grid>
       </Border>
 
-      <!-- ROW 3: STATUS, QUICK FILTERS & SETTINGS BAR -->
+      <!-- ROW 3: STATUS & SETTINGS BAR -->
       <Border Grid.Row="3" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" Padding="8,5" Margin="0,0,0,5">
-        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto">
-          <Button Grid.Column="0" Classes="ftSeg" Margin="0" Click="ConnectBtn_Click">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <Ellipse x:Name="CatLed" Width="8" Height="8" Fill="#555555" Margin="0,0,6,0"/>
-              <TextBlock x:Name="CatBadgeText" Text="CAT STANDBY" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12"/>
-            </StackPanel>
-          </Button>
-          <Button x:Name="QuickSpanBtn" Grid.Column="1" Content="SPAN: ±0 kHz" Classes="ftSeg" Click="QuickSpanBtn_Click"/>
-          <Button x:Name="QuickAllHoursBtn" Grid.Column="2" Content="Current" Classes="ftSeg" Click="QuickAllHoursBtn_Click"/>
-          <TextBlock x:Name="StatusText" Grid.Column="3" Text="Ready." IsVisible="False"/>
-          <Button x:Name="AppUpdateBadgeBtn" Grid.Column="4" Content="UPDATE" IsVisible="False" Classes="ftSeg" Margin="0,0,6,0" Padding="10,4"
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBlock x:Name="StatusText" Grid.Column="0" Text="Ready." Foreground="#9A9A9A" FontSize="12" VerticalAlignment="Center" Margin="2,0,8,0"/>
+          <Button x:Name="AppUpdateBadgeBtn" Grid.Column="1" Content="UPDATE" IsVisible="False" Classes="ftSeg" Margin="0,0,6,0" Padding="10,4"
                   Background="#2B1600" BorderBrush="#F88000" Foreground="#F88000" Click="AppUpdateBadgeBtn_Click"/>
-          <Button x:Name="SettingsToggleBtn" Grid.Column="5" Content="SETTINGS ☰" Classes="ftSeg" Margin="0" Padding="12,4" Click="SettingsToggleBtn_Click"/>
+          <Button x:Name="SettingsToggleBtn" Grid.Column="2" Content="SETTINGS ☰" Classes="ftSeg" Margin="0" Padding="12,4" Click="SettingsToggleBtn_Click"/>
         </Grid>
       </Border>
 
-      <!-- ROW 4: SCHEDULE / FAVORITES / SEARCH / LANG / FULL BAND / DX TIMER -->
+      <!-- ROW 4: SCHEDULE / FAVORITES / SEARCH / LANG / SPAN / CURRENT / FULL BAND / DX TIMER -->
       <Border Grid.Row="4" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" Padding="8,4" Margin="0,0,0,5">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
@@ -350,15 +349,14 @@
             <Button x:Name="TabFavoritesBtn" Content="★ FAVORITES" Classes="ftSeg" Padding="10,4" Click="TabFavoritesBtn_Click"/>
             <Button x:Name="AddFavoriteBtn" Content="★ SAVE" Classes="ftSeg" Padding="9,4" Margin="8,0,0,0" Click="AddFavoriteBtn_Click"/>
             <Button x:Name="RemoveFavoriteBtn" Content="REMOVE" Classes="ftSeg" Padding="9,4" IsVisible="False" Click="RemoveFavoriteBtn_Click"/>
-          </StackPanel>
 
-          <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <TextBlock Text="SEARCH:" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
-            <TextBox x:Name="SearchBox" Width="210" Background="#000000" Foreground="#F8FCF8" CaretBrush="#F88000"
+            <TextBlock Text="SEARCH:" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="12,0,6,0"/>
+            <TextBox x:Name="SearchBox" Width="175" Background="#000000" Foreground="#F8FCF8" CaretBrush="#F88000"
                      BorderBrush="#383838" BorderThickness="1" FontSize="12" Padding="6,2" TextChanged="SearchBox_TextChanged"/>
             <Button x:Name="ClearSearchBtn" Content="✕" Classes="ftSeg" Padding="7,2" Margin="-1,0,10,0" Click="ClearSearchBtn_Click"/>
+
             <TextBlock Text="LANG:" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
-            <ComboBox x:Name="LangFilterCombo" Width="125" SelectedIndex="0" FontSize="12" SelectionChanged="FilterCriteria_Changed">
+            <ComboBox x:Name="LangFilterCombo" Width="120" SelectedIndex="0" FontSize="12" SelectionChanged="FilterCriteria_Changed">
               <ComboBoxItem Content="All" Tag=""/>
               <ComboBoxItem Content="Voice / Broadcast" Tag="VOICE_ONLY"/>
               <ComboBoxItem Content="English" Tag="EN"/>
@@ -375,6 +373,8 @@
           </StackPanel>
 
           <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="QuickSpanBtn" Content="SPAN: ±0 kHz" Classes="ftSeg" Margin="0,0,4,0" Click="QuickSpanBtn_Click"/>
+            <Button x:Name="QuickAllHoursBtn" Content="Current" Classes="ftSeg" Margin="0,0,6,0" Click="QuickAllHoursBtn_Click"/>
             <Button x:Name="FullBandBtn" Content="FULL BAND" Classes="ftSeg" Margin="0,0,6,0" Padding="10,4" Click="FullBandBtn_Click"/>
             <Button x:Name="DxTimerBtn" Content="DX TIMER" Classes="ftSeg" Margin="0,0,10,0" Padding="10,4" Click="DxTimerBtn_Click"/>
             <TextBlock x:Name="StationCountText" Text="0 stations" Foreground="#E4E4E4" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
@@ -395,7 +395,7 @@
               <DataGridTextColumn Header="FREQ (kHz)" Binding="{Binding FrequencyKhz, StringFormat={}{0:F1}}" Width="86"/>
               <DataGridTextColumn Header="UTC" Binding="{Binding TimeWindow}" Width="86"/>
               <DataGridTextColumn Header="STATION / BROADCASTER" Binding="{Binding StationName}" Width="220"/>
-              <DataGridTextColumn Header="LANG" Binding="{Binding LanguageDisplay}" Width="92"/>
+              <DataGridTextColumn Header="Language" Binding="{Binding LanguageDisplay}" Width="100"/>
               <DataGridTextColumn Header="Power (Kw)" Binding="{Binding PowerDisplay}" Width="90"/>
               <DataGridTextColumn Header="Distance (mi)" Binding="{Binding DistanceDisplay}" Width="100"/>
               <DataGridTextColumn Header="TARGET" Binding="{Binding TargetDisplay}" Width="165"/>
@@ -506,11 +506,15 @@
               </StackPanel>
             </Border>
 
-            <!-- About -->
+            <!-- About & Updates -->
             <Border Background="#18181A" BorderBrush="#343434" BorderThickness="1" Padding="10">
-              <StackPanel Spacing="4">
-                <TextBlock Text="710 SWL v2.0 (Cross-Platform)" Foreground="#F88000" FontWeight="Bold" FontSize="12"/>
+              <StackPanel Spacing="6">
+                <TextBlock x:Name="VersionText" Text="710 SWL v2.0 (Cross-Platform)" Foreground="#F88000" FontWeight="Bold" FontSize="12"/>
                 <TextBlock Text="Native .NET 10 + Avalonia UI for Windows, Linux, and macOS." Foreground="#B0B0B0" FontSize="11.5" TextWrapping="Wrap"/>
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
+                  <Button x:Name="CheckUpdatesBtn" Content="CHECK FOR UPDATES" Classes="ftSeg" Margin="0" Click="CheckUpdatesBtn_Click"/>
+                  <TextBlock x:Name="UpdateStatusText" Text="" Foreground="#9A9A9A" FontSize="11.5" VerticalAlignment="Center"/>
+                </StackPanel>
               </StackPanel>
             </Border>
           </StackPanel>

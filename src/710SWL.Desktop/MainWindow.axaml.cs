@@ -118,6 +118,8 @@ namespace FT710Monitor.Desktop
             _isInitializing = false;
             RefreshVfoDisplay();
             UpdateFilteredList();
+            if (VersionText != null)
+                VersionText.Text = $"710 SWL v{AppUpdater.GetCurrentVersionString()}";
 
             if (_autoConnectCat && PortCombo.SelectedItem is string autoPort && !string.IsNullOrWhiteSpace(autoPort))
                 ConnectCat(autoPort);
@@ -1320,26 +1322,68 @@ namespace FT710Monitor.Desktop
             }
         }
 
-        private async Task CheckForUpdatesAsync()
+        private async Task CheckForUpdatesAsync(bool manual = false)
         {
             try
             {
+                if (manual && UpdateStatusText != null)
+                    UpdateStatusText.Text = "Checking...";
+
                 _availableUpdate = await AppUpdater.CheckForUpdateAsync();
-                if (_availableUpdate != null && AppUpdateBadgeBtn != null)
+                if (_availableUpdate != null)
                 {
-                    AppUpdateBadgeBtn.Content = $"UPDATE {_availableUpdate.TagName}";
-                    AppUpdateBadgeBtn.IsVisible = true;
+                    if (AppUpdateBadgeBtn != null)
+                    {
+                        AppUpdateBadgeBtn.Content = $"UPDATE {_availableUpdate.TagName}";
+                        AppUpdateBadgeBtn.IsVisible = true;
+                    }
+                    if (UpdateStatusText != null)
+                        UpdateStatusText.Text = $"Update available: {_availableUpdate.TagName}";
+                }
+                else if (manual && UpdateStatusText != null)
+                {
+                    UpdateStatusText.Text = "Up to date.";
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Ignore offline update check failures
+                if (manual && UpdateStatusText != null)
+                    UpdateStatusText.Text = $"Check failed: {ex.Message}";
             }
         }
 
-        private void AppUpdateBadgeBtn_Click(object? sender, RoutedEventArgs e)
+        private void CheckUpdatesBtn_Click(object? sender, RoutedEventArgs e)
         {
-            if (_availableUpdate != null && !string.IsNullOrEmpty(_availableUpdate.HtmlUrl))
+            _ = CheckForUpdatesAsync(manual: true);
+        }
+
+        private async void AppUpdateBadgeBtn_Click(object? sender, RoutedEventArgs e)
+        {
+            if (_availableUpdate == null) return;
+
+            if (OperatingSystem.IsWindows() &&
+                !string.IsNullOrEmpty(_availableUpdate.AssetDownloadUrl) &&
+                _availableUpdate.AssetName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    AppUpdateBadgeBtn.IsEnabled = false;
+                    StatusText.Text = $"Downloading {_availableUpdate.AssetName}...";
+                    string updateDir = Path.Combine(_platform.CacheDirectory, "updates");
+                    string installerPath = await AppUpdater.DownloadAndVerifyAssetAsync(_availableUpdate, updateDir);
+                    StatusText.Text = $"Launching {_availableUpdate.AssetName}...";
+                    AppUpdater.LaunchWindowsInstaller(installerPath);
+                    Close();
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    AppUpdateBadgeBtn.IsEnabled = true;
+                    StatusText.Text = $"Update failed: {ex.Message}";
+                }
+            }
+
+            if (!string.IsNullOrEmpty(_availableUpdate.HtmlUrl))
             {
                 try { _platform.OpenUrl(_availableUpdate.HtmlUrl); } catch { }
             }
