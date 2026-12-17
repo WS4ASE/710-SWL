@@ -1176,16 +1176,26 @@ namespace FT710Monitor.Desktop
             {
                 ScheduleSourceInfoText.Text = "Downloading EiBi schedule...";
                 var res = await ScheduleDownloader.DownloadEibiAsync(_platform.CacheDirectory, _lastEibiModifiedUtc);
-                if (res.Success && res.Entries.Count > 0)
+                var entries = res.Entries.Count > 0
+                    ? res.Entries
+                    : (res.NotModified && File.Exists(res.CachedFilePath) ? ScheduleParser.ParseScheduleFile(res.CachedFilePath) : new List<ScheduleEntry>());
+
+                if (res.Success && entries.Count > 0)
                 {
-                    _allEntries = res.Entries;
+                    _allEntries = entries;
                     _customSchedulePath = res.CachedFilePath;
                     _lastEibiModifiedUtc = res.LastModifiedUtc;
                     RecalculateAllPaths();
                     SaveSettings();
                     UpdateFilteredList();
+                    ScheduleSourceInfoText.Text = res.NotModified
+                        ? $"EiBi (cached: {_allEntries.Count:N0} entries)"
+                        : res.Message;
                 }
-                ScheduleSourceInfoText.Text = res.Message;
+                else
+                {
+                    ScheduleSourceInfoText.Text = res.Message;
+                }
             }
             catch (Exception ex)
             {
@@ -1204,16 +1214,26 @@ namespace FT710Monitor.Desktop
 
                 ScheduleSourceInfoText.Text = $"Downloading ILGRadio Edition {ed}...";
                 var res = await ScheduleDownloader.DownloadIlgAsync(user, pass, ed, _platform.CacheDirectory, _lastIlgModifiedUtc);
-                if (res.Success && res.Entries.Count > 0)
+                var entries = res.Entries.Count > 0
+                    ? res.Entries
+                    : (res.NotModified && File.Exists(res.CachedFilePath) ? ScheduleParser.ParseScheduleFile(res.CachedFilePath) : new List<ScheduleEntry>());
+
+                if (res.Success && entries.Count > 0)
                 {
-                    _allEntries = res.Entries;
+                    _allEntries = entries;
                     _customSchedulePath = res.CachedFilePath;
                     _lastIlgModifiedUtc = res.LastModifiedUtc;
                     RecalculateAllPaths();
                     SaveSettings();
                     UpdateFilteredList();
+                    ScheduleSourceInfoText.Text = res.NotModified
+                        ? $"ILGRadio {ed} (cached: {_allEntries.Count:N0} entries)"
+                        : res.Message;
                 }
-                ScheduleSourceInfoText.Text = res.Message;
+                else
+                {
+                    ScheduleSourceInfoText.Text = res.Message;
+                }
             }
             catch (Exception ex)
             {
