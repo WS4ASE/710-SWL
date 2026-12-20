@@ -27,6 +27,9 @@ namespace FT710Monitor.Desktop
         private readonly IPlatformServices _platform = new DefaultPlatformServices();
         private readonly DispatcherTimer _pollTimer;
         private readonly DispatcherTimer _clockTimer;
+        private readonly DispatcherTimer _sMeterAnimTimer;
+        private double _targetSMeter = 0;
+        private double _displaySMeter = 0;
 
         private SerialPort? _serialPort;
         private List<ScheduleEntry> _allEntries = new();
@@ -115,6 +118,9 @@ namespace FT710Monitor.Desktop
             _clockTimer.Tick += ClockTimer_Tick;
             _clockTimer.Start();
             UpdateUtcClock();
+
+            _sMeterAnimTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(25) };
+            _sMeterAnimTimer.Tick += (_, _) => StepSMeterAnimation();
 
             PortCombo.SelectionChanged += (_, _) =>
             {
@@ -507,14 +513,41 @@ namespace FT710Monitor.Desktop
 
         private void UpdateSMeter(int rawVal)
         {
-            double angleDeg = -36.0 + (Math.Clamp(rawVal, 0, 255) / 255.0) * 72.0;
+            _targetSMeter = Math.Clamp(rawVal, 0, 255);
+            if (!_sMeterAnimTimer.IsEnabled)
+                _sMeterAnimTimer.Start();
+        }
+
+        private void StepSMeterAnimation()
+        {
+            double diff = _targetSMeter - _displaySMeter;
+            if (Math.Abs(diff) < 0.25)
+            {
+                _displaySMeter = _targetSMeter;
+                _sMeterAnimTimer.Stop();
+            }
+            else
+            {
+                // Fast attack when signal rises, smoother decay when it drops
+                double alpha = diff > 0 ? 0.38 : 0.18;
+                _displaySMeter += diff * alpha;
+            }
+
+            RenderSMeter(_displaySMeter);
+        }
+
+        private void RenderSMeter(double value)
+        {
+            double clamped = Math.Clamp(value, 0.0, 255.0);
+            double angleDeg = -36.0 + (clamped / 255.0) * 72.0;
             double rad = angleDeg * Math.PI / 180.0;
             double endX = 150.0 + 178.0 * Math.Sin(rad);
             double endY = 220.0 - 178.0 * Math.Cos(rad);
             SMeterNeedle.EndPoint = new Point(endX, endY);
 
-            int sUnit = rawVal <= 130 ? (int)Math.Round(rawVal / 130.0 * 9.0) : 9;
-            int dbOver = rawVal > 130 ? (int)Math.Round((rawVal - 130) / 125.0 * 60.0) : 0;
+            int rounded = (int)Math.Round(clamped);
+            int sUnit = rounded <= 130 ? (int)Math.Round(rounded / 130.0 * 9.0) : 9;
+            int dbOver = rounded > 130 ? (int)Math.Round((rounded - 130) / 125.0 * 60.0) : 0;
             SMeterDigitalText.Text = dbOver > 0 ? $"S9+{dbOver}" : $"S{sUnit}";
         }
 
@@ -910,6 +943,20 @@ namespace FT710Monitor.Desktop
             double centerX = w / 2.0;
             var vfoMarkerBrush = new SolidColorBrush(Color.Parse("#F88000"));
             SpectrumCanvas.Children.Add(new Shapes.Line { StartPoint = new Point(centerX, 0), EndPoint = new Point(centerX, plotBottom), Stroke = vfoMarkerBrush, StrokeThickness = 1.8 });
+
+            if (inSpan.Count == 0)
+            {
+                var emptyHint = new TextBlock
+                {
+                    Text = $"No scheduled stations in ±{_spectrumSpanKhz:F0} kHz (schedule map — not live RF)",
+                    Foreground = new SolidColorBrush(Color.Parse("#6F768E")),
+                    FontSize = 11,
+                    FontStyle = FontStyle.Italic
+                };
+                Canvas.SetLeft(emptyHint, Math.Max(12, centerX - 185));
+                Canvas.SetTop(emptyHint, Math.Max(8, plotHeight * 0.42));
+                SpectrumCanvas.Children.Add(emptyHint);
+            }
 
             double hx = _spectrumHoverX.HasValue ? Math.Clamp(_spectrumHoverX.Value, 0, w) : 0;
             _spectrumHoverLine = new Shapes.Line

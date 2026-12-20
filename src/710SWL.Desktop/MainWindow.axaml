@@ -218,8 +218,10 @@
       <Border Grid.Row="1" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" Padding="8,5" Margin="0,6,0,0">
         <Grid RowDefinitions="Auto,Auto">
           <DockPanel Grid.Row="0" Margin="0,0,0,4" LastChildFill="False">
-            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-              <TextBlock Text="SPECTRUM" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
+                        ToolTip.Tip="Shows nearby scheduled stations from the loaded database (not a live RF panadapter/waterfall)">
+              <TextBlock Text="SPECTRUM" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <TextBlock Text="(Schedule Map)" Foreground="#8A90A8" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,10,0"/>
               <TextBlock x:Name="SpectrumRangeText" Text="14.074 MHz  |  ±25 kHz" Foreground="#E4E4E4" FontFamily="Consolas, monospace" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center"/>
             </StackPanel>
 
