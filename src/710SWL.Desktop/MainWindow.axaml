@@ -218,15 +218,26 @@
       <Border Grid.Row="1" Background="#0D0C0A" BorderBrush="#343434" BorderThickness="1" Padding="8,5" Margin="0,6,0,0">
         <Grid RowDefinitions="Auto,Auto">
           <DockPanel Grid.Row="0" Margin="0,0,0,4" LastChildFill="False">
-            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
-                        ToolTip.Tip="Shows nearby scheduled stations from the loaded database (not a live RF panadapter/waterfall)">
-              <TextBlock Text="SPECTRUM" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
-              <TextBlock Text="(Schedule Map)" Foreground="#8A90A8" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Text="SPECTRUM" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
               <TextBlock x:Name="SpectrumRangeText" Text="14.074 MHz  |  ±25 kHz" Foreground="#E4E4E4" FontFamily="Consolas, monospace" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center"/>
+              <Border x:Name="SpectrumSourceBadge" Background="#121624" BorderBrush="#2D3248" BorderThickness="1" CornerRadius="2" Padding="6,1" Margin="10,0,0,0" VerticalAlignment="Center"
+                      ToolTip.Tip="Schedule-only view. Connect CAT with FT4222 library (and SCU-LAN10 enabled on FT-710) for live RF spectrum &amp; waterfall.">
+                <TextBlock x:Name="SpectrumSourceText" Text="SCHEDULE" Foreground="#8A90A8" FontFamily="Consolas, monospace" FontSize="10" FontWeight="Bold"/>
+              </Border>
             </StackPanel>
 
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock x:Name="SpectrumHoverText" Text="" Foreground="#88A4FF" FontFamily="Consolas, monospace" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+              <TextBlock Text="DECAY" Foreground="#8A90A8" FontWeight="Bold" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,5,0"/>
+              <Slider x:Name="SpectrumDecaySlider" Width="64" Minimum="1" Maximum="10" Value="6"
+                      TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="0,0,4,0"
+                      ToolTip.Tip="Spectrum decay persistence (1 = fast, 10 = slow)"
+                      ValueChanged="SpectrumDecaySlider_ValueChanged"/>
+              <TextBlock x:Name="SpectrumDecayValueText" Text="6" Foreground="#E4E4E4" FontFamily="Consolas, monospace" FontSize="10.5" FontWeight="Bold"
+                         Width="16" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <Button x:Name="WaterfallToggleBtn" Content="WF" Classes="ftSeg" Margin="0,0,10,0" Padding="7,2" FontSize="11"
+                      ToolTip.Tip="Toggle live FT4222 waterfall display" Click="WaterfallToggleBtn_Click"/>
               <TextBlock Text="SPAN" Foreground="#E4E4E4" FontWeight="Bold" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
               <Button x:Name="SpecSpan10Btn" Content="±10k" Tag="10" Classes="ftSeg" Margin="0" Padding="7,2" FontSize="11" Click="SpectrumSpanBtn_Click"/>
               <Button x:Name="SpecSpan25Btn" Content="±25k" Tag="25" Classes="ftSeg" Padding="7,2" FontSize="11" Click="SpectrumSpanBtn_Click"/>
@@ -242,8 +253,29 @@
                   PointerWheelChanged="SpectrumCanvas_PointerWheelChanged"
                   PointerMoved="SpectrumCanvas_PointerMoved"
                   PointerExited="SpectrumCanvas_PointerExited">
-            <Canvas x:Name="SpectrumCanvas" Height="92" ClipToBounds="True" IsHitTestVisible="False"
-                    SizeChanged="SpectrumCanvas_SizeChanged"/>
+            <StackPanel Orientation="Vertical">
+              <Canvas x:Name="SpectrumCanvas" Height="92" ClipToBounds="True" IsHitTestVisible="False"
+                      SizeChanged="SpectrumCanvas_SizeChanged"/>
+              <Border x:Name="SpectrumResizeGrip" Height="5" Background="#121624" BorderBrush="#20263A" BorderThickness="0,1,0,1"
+                      Cursor="SizeNorthSouth" IsVisible="False"
+                      ToolTip.Tip="Drag to resize spectrum height (double-click to reset)"
+                      PointerPressed="SpectrumResizeGrip_PointerPressed"
+                      PointerMoved="SpectrumResizeGrip_PointerMoved"
+                      PointerReleased="SpectrumResizeGrip_PointerReleased">
+                <Border Width="38" Height="1" Background="#4C5A82" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <Image x:Name="WaterfallImage" Height="64" Stretch="Fill"
+                     RenderOptions.BitmapInterpolationMode="None"
+                     IsHitTestVisible="False" IsVisible="False"/>
+              <Border x:Name="BottomResizeGrip" Height="5" Background="#121624" BorderBrush="#20263A" BorderThickness="0,1,0,0"
+                      Cursor="SizeNorthSouth"
+                      ToolTip.Tip="Drag to resize waterfall height (or spectrum when waterfall is hidden); double-click to reset"
+                      PointerPressed="BottomResizeGrip_PointerPressed"
+                      PointerMoved="BottomResizeGrip_PointerMoved"
+                      PointerReleased="BottomResizeGrip_PointerReleased">
+                <Border Width="38" Height="1" Background="#4C5A82" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+            </StackPanel>
           </Border>
         </Grid>
       </Border>

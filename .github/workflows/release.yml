@@ -68,6 +68,15 @@ jobs:
           VER: ${{ needs.meta-and-test.outputs.version }}
         run: |
           dotnet publish src/710SWL.Desktop/710SWL.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true "-p:Version=$env:VER" -o dist/win-x64-publish
+          $ftUrl = "https://files.pythonhosted.org/packages/37/e7/0ce6994b43b45cfaf20865ede2d2315b034e8d0d5101a6421e7c58769700/ft4222-1.14.0-cp312-cp312-win_amd64.whl"
+          $ftSha = "DCA2C1585825E87FFD4DC7D3045C9438FD4C9A6DCDAA52D469F370B2DF1302E0"
+          $ftZip = Join-Path $env:RUNNER_TEMP "ft4222.zip"
+          $ftDir = Join-Path $env:RUNNER_TEMP "ft4222-extract"
+          Invoke-WebRequest -Uri $ftUrl -OutFile $ftZip -UseBasicParsing
+          if ((Get-FileHash -Path $ftZip -Algorithm SHA256).Hash -ne $ftSha) { throw "FT4222 SHA-256 mismatch" }
+          Expand-Archive -Path $ftZip -DestinationPath $ftDir -Force
+          Copy-Item (Join-Path $ftDir "ft4222\LibFT4222-64.dll") -Destination "dist/win-x64-publish/LibFT4222-64.dll" -Force
+          Copy-Item (Join-Path $ftDir "ft4222\ftd2xx.dll") -Destination "dist/win-x64-publish/ftd2xx.dll" -Force
           $iscc = (Get-Command "ISCC.exe" -ErrorAction SilentlyContinue)?.Source
           if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
           & $iscc "/DAppVersion=$env:VER" "/DSourceDir=..\dist\win-x64-publish" "/DOutputDir=..\dist" "installer\710SWL.iss"

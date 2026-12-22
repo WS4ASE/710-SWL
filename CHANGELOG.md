@@ -2,6 +2,14 @@
 
 All notable changes to **710 SWL** will be documented in this file.
 
+## [2.1.2] - 2026-12-22
+
+### Added
+- **Cross-Platform Live FT4222 RF Spectrum & Waterfall:** Ported `Ft4222SpectrumService` and live `WriteableBitmap` waterfall (`850×96`) to the cross-platform Avalonia builds (Windows, macOS, and Linux).
+- **Fast-Attack / Adjustable Slow-Decay Ballistics:** Added asymmetric peak smoothing (`0.85` fast attack) with the **`DECAY` (`1–10`)** header slider and **`WF`** waterfall toggle.
+- **Resizable Spectrum & Waterfall Heights:** Added drag-resize grips (`52–260 px` spectrum, `36–240 px` waterfall) with double-click reset and `settings.json` persistence (`SpectrumHeight`, `WaterfallHeight`, `SpectrumDecay`).
+- **Bundled Windows FT4222 DLLs:** `LibFT4222-64.dll` and `ftd2xx.dll` are packaged in the Windows installer; macOS/Linux automatically use `libft4222.dylib` / `libft4222.so` when installed and fall back to schedule-only mode otherwise.
+
 ## [1.3.6] - 2026-12-16
 
 ### Changed

@@ -27,6 +27,9 @@ namespace FT710Monitor.Core.Models
         public string LastIlgEdition { get; set; } = "";
         public bool AppAutoUpdate { get; set; } = true;
         public string SkippedAppVersion { get; set; } = "";
+        public double SpectrumHeight { get; set; } = 92.0;
+        public double WaterfallHeight { get; set; } = 64.0;
+        public int SpectrumDecay { get; set; } = 6;
     }
 
     public class FavoriteStation

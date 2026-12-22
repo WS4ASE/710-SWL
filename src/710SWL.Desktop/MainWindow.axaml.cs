@@ -2,12 +2,16 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO.Ports;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -73,6 +77,33 @@ namespace FT710Monitor.Desktop
         private DateTime _lastCatResponseUtc = DateTime.MinValue;
         private string _connectedPortName = "";
 
+        private readonly Ft4222SpectrumService _ft4222Service = new();
+        private byte[]? _liveSpectrumBins = null;
+        private double[]? _smoothedSpectrumBins = null;
+        private int _spectrumDecayLevel = 6;
+        private DateTime _lastLiveSpectrumUtc = DateTime.MinValue;
+        private DateTime _lastSpectrumUiRenderUtc = DateTime.MinValue;
+        private int _spectrumUiPending = 0;
+        private bool _showWaterfall = true;
+        private WriteableBitmap? _waterfallBitmap = null;
+        private int[]? _waterfallPixels = null;
+        private const int WaterfallWidth = Ft4222SpectrumService.SpectrumBins;
+        private const int WaterfallHeight = 96;
+        private static readonly int[] WaterfallLut = BuildWaterfallColorLut();
+
+        private const double DefaultSpectrumHeight = 92.0;
+        private const double MinSpectrumHeight = 52.0;
+        private const double MaxSpectrumHeight = 260.0;
+        private const double DefaultWaterfallHeight = 64.0;
+        private const double MinWaterfallHeight = 36.0;
+        private const double MaxWaterfallHeight = 240.0;
+        private double _spectrumHeight = DefaultSpectrumHeight;
+        private double _waterfallHeight = DefaultWaterfallHeight;
+        private bool _isDraggingSpectrumGrip = false;
+        private bool _isDraggingBottomGrip = false;
+        private PixelPoint _resizeDragStartScreen;
+        private double _resizeDragStartHeight;
+
         private static readonly IBrush ActiveKeyBg = new LinearGradientBrush
         {
             StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
@@ -122,6 +153,10 @@ namespace FT710Monitor.Desktop
             _sMeterAnimTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(25) };
             _sMeterAnimTimer.Tick += (_, _) => StepSMeterAnimation();
 
+            _ft4222Service.FrameReceived += OnFt4222FrameReceived;
+            _ft4222Service.StatusChanged += OnFt4222StatusChanged;
+            ApplyKeyHighlight(WaterfallToggleBtn, _showWaterfall);
+
             PortCombo.SelectionChanged += (_, _) =>
             {
                 if (_isInitializing) return;
@@ -137,6 +172,7 @@ namespace FT710Monitor.Desktop
             {
                 SaveSettings();
                 DisconnectCat();
+                _ft4222Service.Dispose();
             };
 
             LoadSettings();
@@ -225,6 +261,15 @@ namespace FT710Monitor.Desktop
                         break;
                     }
                 }
+
+                _spectrumHeight = Math.Clamp(settings.SpectrumHeight > 0 ? settings.SpectrumHeight : DefaultSpectrumHeight, MinSpectrumHeight, MaxSpectrumHeight);
+                _waterfallHeight = Math.Clamp(settings.WaterfallHeight > 0 ? settings.WaterfallHeight : DefaultWaterfallHeight, MinWaterfallHeight, MaxWaterfallHeight);
+                SpectrumCanvas.Height = _spectrumHeight;
+                WaterfallImage.Height = _waterfallHeight;
+
+                _spectrumDecayLevel = Math.Clamp(settings.SpectrumDecay is >= 1 and <= 10 ? settings.SpectrumDecay : 6, 1, 10);
+                SpectrumDecaySlider.Value = _spectrumDecayLevel;
+                SpectrumDecayValueText.Text = _spectrumDecayLevel.ToString(CultureInfo.InvariantCulture);
             }
             catch
             {
@@ -255,7 +300,10 @@ namespace FT710Monitor.Desktop
                     LastIlgModifiedUtc = _lastIlgModifiedUtc,
                     IlgUsername = IlgUsernameBox.Text?.Trim() ?? "",
                     IlgPasswordProtected = _platform.ProtectSecret(IlgPasswordBox.Text ?? ""),
-                    IlgEdition = (IlgEditionCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "A"
+                    IlgEdition = (IlgEditionCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "A",
+                    SpectrumHeight = _spectrumHeight,
+                    WaterfallHeight = _waterfallHeight,
+                    SpectrumDecay = _spectrumDecayLevel
                 };
                 File.WriteAllText(SettingsFilePath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
             }
@@ -367,6 +415,10 @@ namespace FT710Monitor.Desktop
         private void DisconnectCat()
         {
             _pollTimer.Stop();
+            _ft4222Service.Stop();
+            _liveSpectrumBins = null;
+            _smoothedSpectrumBins = null;
+            UpdateWaterfallVisibility();
             if (_serialPort != null)
             {
                 try
@@ -379,6 +431,7 @@ namespace FT710Monitor.Desktop
             }
             _lastCatResponseUtc = DateTime.MinValue;
             _connectedPortName = "";
+            RenderSpectrumDisplay();
             CatBadgeText.Text = "CAT STANDBY";
             CatLed.Fill = new SolidColorBrush(Color.Parse("#555555"));
             ConnectBtn.Content = "CONNECT";
@@ -398,9 +451,16 @@ namespace FT710Monitor.Desktop
                     RtsEnable = true
                 };
                 _serialPort.Open();
+                try
+                {
+                    // Enable FT4222 SPI scope output and CENTER scope mode on the FT-710
+                    _serialPort.Write("EX040101;EX040200;");
+                }
+                catch { }
                 _connectedPortName = portName;
                 _lastCatResponseUtc = DateTime.MinValue;
                 _pollTimer.Start();
+                _ft4222Service.Start();
                 DebugLog.Log("CAT", $"Opened {portName} @ {baud} baud (waiting for radio reply)");
                 CatBadgeText.Text = $"CAT WAITING ({portName})";
                 CatLed.Fill = new SolidColorBrush(Color.Parse("#F88000"));
@@ -761,6 +821,299 @@ namespace FT710Monitor.Desktop
             }
         }
 
+        private void SpectrumDecaySlider_ValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
+        {
+            _spectrumDecayLevel = Math.Clamp((int)Math.Round(e.NewValue), 1, 10);
+            if (SpectrumDecayValueText != null)
+                SpectrumDecayValueText.Text = _spectrumDecayLevel.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private void ApplySpectrumBallistics(byte[] rawBins)
+        {
+            if (_smoothedSpectrumBins == null || _smoothedSpectrumBins.Length != rawBins.Length)
+            {
+                _smoothedSpectrumBins = new double[rawBins.Length];
+                for (int i = 0; i < rawBins.Length; i++)
+                    _smoothedSpectrumBins[i] = rawBins[i];
+                return;
+            }
+
+            const double attackAlpha = 0.85;
+            double decayAlpha = Math.Clamp(1.0 - (_spectrumDecayLevel - 1) * 0.095, 0.12, 1.0);
+
+            for (int i = 0; i < rawBins.Length; i++)
+            {
+                double raw = rawBins[i];
+                double prev = _smoothedSpectrumBins[i];
+                _smoothedSpectrumBins[i] = raw >= prev
+                    ? prev + attackAlpha * (raw - prev)
+                    : prev - decayAlpha * (prev - raw);
+            }
+        }
+
+        private void WaterfallToggleBtn_Click(object? sender, RoutedEventArgs e)
+        {
+            _showWaterfall = !_showWaterfall;
+            ApplyKeyHighlight(WaterfallToggleBtn, _showWaterfall);
+            UpdateWaterfallVisibility();
+        }
+
+        private void UpdateWaterfallVisibility()
+        {
+            if (WaterfallImage == null) return;
+            bool hasLive = _liveSpectrumBins != null && (DateTime.UtcNow - _lastLiveSpectrumUtc).TotalSeconds < 2.5;
+            bool show = _showWaterfall && hasLive;
+            WaterfallImage.IsVisible = show;
+            if (SpectrumResizeGrip != null)
+                SpectrumResizeGrip.IsVisible = show;
+        }
+
+        private bool IsPointerOverResizeGrip() =>
+            (SpectrumResizeGrip != null && SpectrumResizeGrip.IsPointerOver) ||
+            (BottomResizeGrip != null && BottomResizeGrip.IsPointerOver) ||
+            _isDraggingSpectrumGrip ||
+            _isDraggingBottomGrip;
+
+        private void SpectrumResizeGrip_PointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            e.Handled = true;
+            if (e.ClickCount == 2)
+            {
+                _spectrumHeight = DefaultSpectrumHeight;
+                SpectrumCanvas.Height = _spectrumHeight;
+                SaveSettings();
+                return;
+            }
+            _isDraggingSpectrumGrip = true;
+            _resizeDragStartScreen = this.PointToScreen(e.GetPosition(this));
+            _resizeDragStartHeight = SpectrumCanvas.Height;
+            e.Pointer.Capture(SpectrumResizeGrip);
+        }
+
+        private void SpectrumResizeGrip_PointerMoved(object? sender, PointerEventArgs e)
+        {
+            if (!_isDraggingSpectrumGrip) return;
+            e.Handled = true;
+            PixelPoint currentScreen = this.PointToScreen(e.GetPosition(this));
+            double scale = this.RenderScaling > 0 ? this.RenderScaling : 1.0;
+            double deltaY = (currentScreen.Y - _resizeDragStartScreen.Y) / scale;
+            _spectrumHeight = Math.Clamp(_resizeDragStartHeight + deltaY, MinSpectrumHeight, MaxSpectrumHeight);
+            SpectrumCanvas.Height = _spectrumHeight;
+        }
+
+        private void SpectrumResizeGrip_PointerReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            if (!_isDraggingSpectrumGrip) return;
+            e.Handled = true;
+            _isDraggingSpectrumGrip = false;
+            e.Pointer.Capture(null);
+            SaveSettings();
+        }
+
+        private void BottomResizeGrip_PointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            e.Handled = true;
+            bool waterfallVisible = WaterfallImage.IsVisible;
+            if (e.ClickCount == 2)
+            {
+                if (waterfallVisible)
+                {
+                    _waterfallHeight = DefaultWaterfallHeight;
+                    WaterfallImage.Height = _waterfallHeight;
+                }
+                else
+                {
+                    _spectrumHeight = DefaultSpectrumHeight;
+                    SpectrumCanvas.Height = _spectrumHeight;
+                }
+                SaveSettings();
+                return;
+            }
+
+            _isDraggingBottomGrip = true;
+            _resizeDragStartScreen = this.PointToScreen(e.GetPosition(this));
+            _resizeDragStartHeight = waterfallVisible ? WaterfallImage.Height : SpectrumCanvas.Height;
+            e.Pointer.Capture(BottomResizeGrip);
+        }
+
+        private void BottomResizeGrip_PointerMoved(object? sender, PointerEventArgs e)
+        {
+            if (!_isDraggingBottomGrip) return;
+            e.Handled = true;
+            PixelPoint currentScreen = this.PointToScreen(e.GetPosition(this));
+            double scale = this.RenderScaling > 0 ? this.RenderScaling : 1.0;
+            double deltaY = (currentScreen.Y - _resizeDragStartScreen.Y) / scale;
+            if (WaterfallImage.IsVisible)
+            {
+                _waterfallHeight = Math.Clamp(_resizeDragStartHeight + deltaY, MinWaterfallHeight, MaxWaterfallHeight);
+                WaterfallImage.Height = _waterfallHeight;
+            }
+            else
+            {
+                _spectrumHeight = Math.Clamp(_resizeDragStartHeight + deltaY, MinSpectrumHeight, MaxSpectrumHeight);
+                SpectrumCanvas.Height = _spectrumHeight;
+            }
+        }
+
+        private void BottomResizeGrip_PointerReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            if (!_isDraggingBottomGrip) return;
+            e.Handled = true;
+            _isDraggingBottomGrip = false;
+            e.Pointer.Capture(null);
+            SaveSettings();
+        }
+
+        private void OnFt4222StatusChanged(bool isStreaming, string statusText)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (SpectrumSourceText == null || SpectrumSourceBadge == null) return;
+
+                if (isStreaming)
+                {
+                    SpectrumSourceText.Text = "LIVE SPI";
+                    SpectrumSourceText.Foreground = new SolidColorBrush(Color.Parse("#29D870"));
+                    SpectrumSourceBadge.BorderBrush = new SolidColorBrush(Color.Parse("#1F6E43"));
+                    SpectrumSourceBadge.Background = new SolidColorBrush(Color.Parse("#0C2418"));
+                    ToolTip.SetTip(SpectrumSourceBadge, "Receiving live 850-point FFT spectrum from FT-710 via FT4222 SPI.");
+                }
+                else if (_ft4222Service.IsRunning)
+                {
+                    SpectrumSourceText.Text = "SPI WAIT";
+                    SpectrumSourceText.Foreground = new SolidColorBrush(Color.Parse("#F88000"));
+                    SpectrumSourceBadge.BorderBrush = new SolidColorBrush(Color.Parse("#6A4010"));
+                    SpectrumSourceBadge.Background = new SolidColorBrush(Color.Parse("#1D140A"));
+                    ToolTip.SetTip(SpectrumSourceBadge, statusText);
+                }
+                else
+                {
+                    SpectrumSourceText.Text = "SCHEDULE";
+                    SpectrumSourceText.Foreground = new SolidColorBrush(Color.Parse("#8A90A8"));
+                    SpectrumSourceBadge.BorderBrush = new SolidColorBrush(Color.Parse("#2D3248"));
+                    SpectrumSourceBadge.Background = new SolidColorBrush(Color.Parse("#121624"));
+                    ToolTip.SetTip(SpectrumSourceBadge, statusText);
+                }
+
+                UpdateWaterfallVisibility();
+            }, DispatcherPriority.Background);
+        }
+
+        private void OnFt4222FrameReceived(byte[] bins)
+        {
+            _liveSpectrumBins = bins;
+            _lastLiveSpectrumUtc = DateTime.UtcNow;
+
+            if (Interlocked.Exchange(ref _spectrumUiPending, 1) == 1)
+                return;
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                try
+                {
+                    DateTime now = DateTime.UtcNow;
+                    if ((now - _lastSpectrumUiRenderUtc).TotalMilliseconds < 45)
+                        return;
+                    _lastSpectrumUiRenderUtc = now;
+
+                    byte[]? current = _liveSpectrumBins;
+                    if (current == null) return;
+
+                    UpdateWaterfallVisibility();
+                    ApplySpectrumBallistics(current);
+                    if (_showWaterfall)
+                        PushWaterfallRow(current);
+
+                    RenderSpectrumDisplay();
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref _spectrumUiPending, 0);
+                }
+            }, DispatcherPriority.Render);
+        }
+
+        private void PushWaterfallRow(byte[] bins)
+        {
+            if (_waterfallBitmap == null || _waterfallPixels == null)
+            {
+                _waterfallBitmap = new WriteableBitmap(
+                    new PixelSize(WaterfallWidth, WaterfallHeight),
+                    new Vector(96, 96),
+                    PixelFormat.Bgra8888,
+                    AlphaFormat.Opaque);
+                _waterfallPixels = new int[WaterfallWidth * WaterfallHeight];
+                Array.Fill(_waterfallPixels, WaterfallLut[0]);
+                WaterfallImage.Source = _waterfallBitmap;
+            }
+
+            Buffer.BlockCopy(
+                _waterfallPixels, 0,
+                _waterfallPixels, WaterfallWidth * sizeof(int),
+                WaterfallWidth * (WaterfallHeight - 1) * sizeof(int));
+
+            int len = Math.Min(WaterfallWidth, bins.Length);
+            for (int x = 0; x < len; x++)
+            {
+                _waterfallPixels[x] = WaterfallLut[bins[x]];
+            }
+
+            using (var fb = _waterfallBitmap.Lock())
+            {
+                Marshal.Copy(_waterfallPixels, 0, fb.Address, _waterfallPixels.Length);
+            }
+            WaterfallImage.InvalidateVisual();
+        }
+
+        private static int[] BuildWaterfallColorLut()
+        {
+            var lut = new int[256];
+            for (int i = 0; i < 256; i++)
+            {
+                byte r, g, b;
+                if (i < 40)
+                {
+                    double t = i / 40.0;
+                    r = (byte)(2 + t * 6);
+                    g = (byte)(3 + t * 17);
+                    b = (byte)(8 + t * 48);
+                }
+                else if (i < 100)
+                {
+                    double t = (i - 40) / 60.0;
+                    r = (byte)(8 + t * 18);
+                    g = (byte)(20 + t * 72);
+                    b = (byte)(56 + t * 199);
+                }
+                else if (i < 160)
+                {
+                    double t = (i - 100) / 60.0;
+                    r = (byte)(26 - t * 26);
+                    g = (byte)(92 + t * 124);
+                    b = 255;
+                }
+                else if (i < 210)
+                {
+                    double t = (i - 160) / 50.0;
+                    r = (byte)(t * 255);
+                    g = (byte)(216 - t * 8);
+                    b = (byte)(255 - t * 223);
+                }
+                else
+                {
+                    double t = (i - 210) / 45.0;
+                    r = 255;
+                    g = (byte)(208 - t * 152 + (i > 240 ? (i - 240) * 12 : 0));
+                    b = (byte)(32 + (i > 235 ? (i - 235) * 11 : 0));
+                }
+
+                lut[i] = unchecked((int)(0xFF000000u | ((uint)r << 16) | ((uint)g << 8) | b));
+            }
+            return lut;
+        }
+
         private void SpectrumCanvas_SizeChanged(object? sender, SizeChangedEventArgs e) => RenderSpectrumDisplay();
 
         private void SpectrumCanvas_PointerWheelChanged(object? sender, PointerWheelEventArgs e)
@@ -780,6 +1133,7 @@ namespace FT710Monitor.Desktop
 
         private void SpectrumCanvas_PointerMoved(object? sender, PointerEventArgs e)
         {
+            if (IsPointerOverResizeGrip()) return;
             double w = SpectrumCanvas.Bounds.Width;
             if (w <= 10) return;
             double hx = Math.Clamp(e.GetPosition(SpectrumCanvas).X, 0, w);
@@ -802,6 +1156,7 @@ namespace FT710Monitor.Desktop
 
         private void SpectrumCanvas_PointerPressed(object? sender, PointerPressedEventArgs e)
         {
+            if (IsPointerOverResizeGrip()) return;
             double w = SpectrumCanvas.Bounds.Width;
             if (w <= 10) return;
             e.Handled = true;
@@ -884,6 +1239,64 @@ namespace FT710Monitor.Desktop
                 SpectrumCanvas.Children.Add(lbl);
             }
 
+            byte[]? liveBins = _liveSpectrumBins;
+            bool hasLiveSpectrum = liveBins != null
+                && liveBins.Length == Ft4222SpectrumService.SpectrumBins
+                && (DateTime.UtcNow - _lastLiveSpectrumUtc).TotalSeconds < 2.5;
+
+            if (hasLiveSpectrum && liveBins != null)
+            {
+                var fillPoints = new Points { new Point(0, plotBottom) };
+                var tracePoints = new Points();
+
+                double[]? smoothed = _smoothedSpectrumBins;
+                bool useSmoothed = smoothed != null && smoothed.Length == liveBins.Length;
+                int binCount = liveBins.Length;
+                int step = Math.Max(1, binCount / Math.Max(1, (int)(w * 0.75)));
+                for (int i = 0; i < binCount; i += step)
+                {
+                    double x = (i / (double)(binCount - 1)) * w;
+                    double val = useSmoothed ? smoothed![i] : liveBins[i];
+                    double norm = Math.Clamp(val / 255.0, 0.0, 1.0);
+                    double y = plotBottom - (norm * plotHeight);
+                    var pt = new Point(x, y);
+                    fillPoints.Add(pt);
+                    tracePoints.Add(pt);
+                }
+                if ((binCount - 1) % step != 0)
+                {
+                    double lastVal = useSmoothed ? smoothed![binCount - 1] : liveBins[binCount - 1];
+                    double yLast = plotBottom - (Math.Clamp(lastVal / 255.0, 0.0, 1.0) * plotHeight);
+                    var ptLast = new Point(w, yLast);
+                    fillPoints.Add(ptLast);
+                    tracePoints.Add(ptLast);
+                }
+                fillPoints.Add(new Point(w, plotBottom));
+
+                var fillPoly = new Shapes.Polygon
+                {
+                    Points = fillPoints,
+                    Fill = new LinearGradientBrush
+                    {
+                        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                        EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                        GradientStops =
+                        {
+                            new GradientStop(Color.FromArgb(115, 56, 182, 255), 0.0),
+                            new GradientStop(Color.FromArgb(18, 12, 36, 90), 1.0)
+                        }
+                    }
+                };
+                var traceLine = new Shapes.Polyline
+                {
+                    Points = tracePoints,
+                    Stroke = new SolidColorBrush(Color.Parse("#4CC8FF")),
+                    StrokeThickness = 1.4
+                };
+                SpectrumCanvas.Children.Add(fillPoly);
+                SpectrumCanvas.Children.Add(traceLine);
+            }
+
             DateTime now = DateTime.UtcNow;
             int nowMinutes = now.Hour * 60 + now.Minute;
             bool ignoreTime = IgnoreTimeCheck?.IsChecked == true;
@@ -944,7 +1357,7 @@ namespace FT710Monitor.Desktop
             var vfoMarkerBrush = new SolidColorBrush(Color.Parse("#F88000"));
             SpectrumCanvas.Children.Add(new Shapes.Line { StartPoint = new Point(centerX, 0), EndPoint = new Point(centerX, plotBottom), Stroke = vfoMarkerBrush, StrokeThickness = 1.8 });
 
-            if (inSpan.Count == 0)
+            if (inSpan.Count == 0 && !hasLiveSpectrum)
             {
                 var emptyHint = new TextBlock
                 {
