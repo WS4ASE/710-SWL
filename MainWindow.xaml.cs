@@ -522,6 +522,8 @@ namespace FT710Monitor
 
         private readonly Ft4222SpectrumService _ft4222Service = new();
         private byte[]? _liveSpectrumBins = null;
+        private double[]? _smoothedSpectrumBins = null;
+        private int _spectrumDecayLevel = 6;
         private DateTime _lastLiveSpectrumUtc = DateTime.MinValue;
         private DateTime _lastSpectrumUiRenderUtc = DateTime.MinValue;
         private int _spectrumUiPending = 0;
@@ -2174,6 +2176,7 @@ namespace FT710Monitor
             _pollTimer.Stop();
             _ft4222Service.Stop();
             _liveSpectrumBins = null;
+            _smoothedSpectrumBins = null;
             UpdateWaterfallVisibility();
             if (_serialPort != null)
             {
@@ -3559,6 +3562,38 @@ namespace FT710Monitor
             }
         }
 
+        private void SpectrumDecaySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            _spectrumDecayLevel = Math.Clamp((int)Math.Round(e.NewValue), 1, 10);
+            if (SpectrumDecayValueText != null)
+                SpectrumDecayValueText.Text = _spectrumDecayLevel.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private void ApplySpectrumBallistics(byte[] rawBins)
+        {
+            if (_smoothedSpectrumBins == null || _smoothedSpectrumBins.Length != rawBins.Length)
+            {
+                _smoothedSpectrumBins = new double[rawBins.Length];
+                for (int i = 0; i < rawBins.Length; i++)
+                    _smoothedSpectrumBins[i] = rawBins[i];
+                return;
+            }
+
+            // Fast attack (0.85) so signal peaks jump up immediately;
+            // adjustable slower decay (1 = instant 1.0, 6 = 0.525, 10 = 0.145) for smooth visual persistence.
+            const double attackAlpha = 0.85;
+            double decayAlpha = Math.Clamp(1.0 - (_spectrumDecayLevel - 1) * 0.095, 0.12, 1.0);
+
+            for (int i = 0; i < rawBins.Length; i++)
+            {
+                double raw = rawBins[i];
+                double prev = _smoothedSpectrumBins[i];
+                _smoothedSpectrumBins[i] = raw >= prev
+                    ? prev + attackAlpha * (raw - prev)
+                    : prev - decayAlpha * (prev - raw);
+            }
+        }
+
         private void WaterfallToggleBtn_Click(object sender, RoutedEventArgs e)
         {
             _showWaterfall = !_showWaterfall;
@@ -3630,6 +3665,7 @@ namespace FT710Monitor
                     if (current == null) return;
 
                     UpdateWaterfallVisibility();
+                    ApplySpectrumBallistics(current);
                     if (_showWaterfall)
                         PushWaterfallRow(current);
 
@@ -3937,13 +3973,16 @@ namespace FT710Monitor
                 };
 
                 fillPoly.Points.Add(new Point(0, plotBottom));
+                double[]? smoothed = _smoothedSpectrumBins;
+                bool useSmoothed = smoothed != null && smoothed.Length == liveBins.Length;
                 int binCount = liveBins.Length;
                 // Downsample to ~1 point per 1.5 px when canvas is narrower than 850 px for crisp rendering
                 int step = Math.Max(1, binCount / Math.Max(1, (int)(w * 0.75)));
                 for (int i = 0; i < binCount; i += step)
                 {
                     double x = (i / (double)(binCount - 1)) * w;
-                    double norm = liveBins[i] / 255.0;
+                    double val = useSmoothed ? smoothed![i] : liveBins[i];
+                    double norm = Math.Clamp(val / 255.0, 0.0, 1.0);
                     double y = plotBottom - (norm * plotHeight);
                     var pt = new Point(x, y);
                     fillPoly.Points.Add(pt);
@@ -3952,7 +3991,8 @@ namespace FT710Monitor
                 // Ensure final bin reaches right edge
                 if ((binCount - 1) % step != 0)
                 {
-                    double yLast = plotBottom - ((liveBins[binCount - 1] / 255.0) * plotHeight);
+                    double lastVal = useSmoothed ? smoothed![binCount - 1] : liveBins[binCount - 1];
+                    double yLast = plotBottom - (Math.Clamp(lastVal / 255.0, 0.0, 1.0) * plotHeight);
                     var ptLast = new Point(w, yLast);
                     fillPoly.Points.Add(ptLast);
                     traceLine.Points.Add(ptLast);

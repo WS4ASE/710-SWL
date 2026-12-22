@@ -391,6 +391,13 @@
 
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock x:Name="SpectrumHoverText" Text="" Foreground="#88A4FF" FontFamily="Consolas" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <TextBlock Text="DECAY" Foreground="#8A90A8" FontWeight="Bold" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                        <Slider x:Name="SpectrumDecaySlider" Width="64" Minimum="1" Maximum="10" Value="6"
+                                TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="0,0,4,0"
+                                ToolTip="Spectrum decay persistence (1 = fast, 10 = slow)"
+                                ValueChanged="SpectrumDecaySlider_ValueChanged"/>
+                        <TextBlock x:Name="SpectrumDecayValueText" Text="6" Foreground="#E4E4E4" FontFamily="Consolas" FontSize="10.5" FontWeight="Bold"
+                                   Width="16" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <Button x:Name="WaterfallToggleBtn" Content="WF" Style="{StaticResource FtSegmentedKeyButton}" Margin="0,0,10,0" Padding="7,2" FontSize="11"
                                 ToolTip="Toggle live FT4222 waterfall display" Click="WaterfallToggleBtn_Click"/>
                         <TextBlock Text="SPAN" Foreground="#E4E4E4" FontWeight="Bold" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
