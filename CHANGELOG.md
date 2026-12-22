@@ -2,6 +2,13 @@
 
 All notable changes to **710 SWL** will be documented in this file.
 
+## [2.1.0-alpha] - 2026-12-22
+
+### Added
+- **Live FT4222 RF Spectrum & Waterfall:** Added `Ft4222SpectrumService` to stream real-time 850-point FFT spectrum frames from the FT-710's internal FTDI FT4222H USB-to-SPI bridge (`LibFT4222-64.dll` + `ftd2xx.dll`) when CAT connects (`EX040101;EX040200;`).
+- **Waterfall Display & Controls:** Added a live `WriteableBitmap` waterfall (`850×96`) beneath the spectrum canvas, a **`WF`** toggle button, and a **`LIVE SPI` / `SPI WAIT` / `SCHEDULE`** source badge in the spectrum header.
+- **Graceful Fallback:** Automatically falls back to the schedule-only spectrum view if `ftd2xx.dll` / `LibFT4222-64.dll` or the `FT4222 A` device is not present.
+
 ## [1.3.6] - 2026-12-16
 
 ### Changed

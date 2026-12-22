@@ -378,15 +378,21 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- Spectrum Header: Title + Range Readout + Hover Info + Selectable Span -->
+                <!-- Spectrum Header: Title + Range Readout + Source Badge + Hover Info + WF Toggle + Selectable Span -->
                 <DockPanel Grid.Row="0" Margin="0,0,0,4" LastChildFill="False">
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="SPECTRUM" Foreground="#F88000" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
                         <TextBlock x:Name="SpectrumRangeText" Text="14.074 MHz  |  ±100 kHz" Foreground="#E4E4E4" FontFamily="Consolas" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <Border x:Name="SpectrumSourceBadge" Background="#121624" BorderBrush="#2D3248" BorderThickness="1" CornerRadius="2" Padding="6,1" Margin="10,0,0,0" VerticalAlignment="Center"
+                                ToolTip="Schedule-only view. Connect CAT with FTDI D2XX &amp; LibFT4222-64.dll (and SCU-LAN10 enabled on FT-710) for live RF spectrum &amp; waterfall.">
+                            <TextBlock x:Name="SpectrumSourceText" Text="SCHEDULE" Foreground="#8A90A8" FontFamily="Consolas" FontSize="10" FontWeight="Bold"/>
+                        </Border>
                     </StackPanel>
 
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock x:Name="SpectrumHoverText" Text="" Foreground="#88A4FF" FontFamily="Consolas" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <Button x:Name="WaterfallToggleBtn" Content="WF" Style="{StaticResource FtSegmentedKeyButton}" Margin="0,0,10,0" Padding="7,2" FontSize="11"
+                                ToolTip="Toggle live FT4222 waterfall display" Click="WaterfallToggleBtn_Click"/>
                         <TextBlock Text="SPAN" Foreground="#E4E4E4" FontWeight="Bold" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
                         <Button x:Name="SpecSpan25Btn" Content="±25k" Tag="25" Style="{StaticResource FtSegmentedKeyButton}" Margin="0" Padding="7,2" FontSize="11" Click="SpectrumSpanBtn_Click"/>
                         <Button x:Name="SpecSpan50Btn" Content="±50k" Tag="50" Style="{StaticResource FtSegmentedKeyButton}" Padding="7,2" FontSize="11" Click="SpectrumSpanBtn_Click"/>
@@ -396,14 +402,19 @@
                     </StackPanel>
                 </DockPanel>
 
-                <!-- Interactive Spectrum Canvas -->
+                <!-- Interactive Spectrum Canvas + Live FT4222 Waterfall -->
                 <Border Grid.Row="1" Background="#020308" BorderBrush="#242636" BorderThickness="1" Cursor="Cross"
                         PreviewMouseLeftButtonDown="SpectrumCanvas_MouseLeftButtonDown"
                         PreviewMouseWheel="SpectrumCanvas_PreviewMouseWheel"
                         MouseMove="SpectrumCanvas_MouseMove"
                         MouseLeave="SpectrumCanvas_MouseLeave">
-                    <Canvas x:Name="SpectrumCanvas" Height="92" ClipToBounds="True" IsHitTestVisible="False"
-                            SizeChanged="SpectrumCanvas_SizeChanged"/>
+                    <StackPanel Orientation="Vertical">
+                        <Canvas x:Name="SpectrumCanvas" Height="92" ClipToBounds="True" IsHitTestVisible="False"
+                                SizeChanged="SpectrumCanvas_SizeChanged"/>
+                        <Image x:Name="WaterfallImage" Height="64" Stretch="Fill"
+                               RenderOptions.BitmapScalingMode="NearestNeighbor"
+                               IsHitTestVisible="False" Visibility="Collapsed"/>
+                    </StackPanel>
                 </Border>
             </Grid>
         </Border>
