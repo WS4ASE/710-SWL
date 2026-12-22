@@ -66,6 +66,34 @@ if (-not (Test-Path $exePath)) {
     throw "Expected executable not found at $exePath"
 }
 
+# 3b. Stage FTDI FT4222 runtime DLLs (LibFT4222-64.dll + ftd2xx.dll) beside 710SWL.exe
+Write-Host "=== Staging FT4222 runtime DLLs ===" -ForegroundColor Cyan
+$ft4222WheelUrl = "https://files.pythonhosted.org/packages/37/e7/0ce6994b43b45cfaf20865ede2d2315b034e8d0d5101a6421e7c58769700/ft4222-1.14.0-cp312-cp312-win_amd64.whl"
+$ft4222ExpectedSha256 = "DCA2C1585825E87FFD4DC7D3045C9438FD4C9A6DCDAA52D469F370B2DF1302E0"
+$ft4222TempZip = Join-Path $env:TEMP "ft4222-1.14.0-win_amd64.zip"
+$ft4222ExtractDir = Join-Path $env:TEMP "ft4222-extract"
+
+Invoke-WebRequest -Uri $ft4222WheelUrl -OutFile $ft4222TempZip -UseBasicParsing
+$actualWhlHash = (Get-FileHash -Path $ft4222TempZip -Algorithm SHA256).Hash
+if ($actualWhlHash -ne $ft4222ExpectedSha256) {
+    throw "FT4222 package SHA-256 mismatch! Expected $ft4222ExpectedSha256, got $actualWhlHash"
+}
+
+if (Test-Path $ft4222ExtractDir) { Remove-Item -Path $ft4222ExtractDir -Recurse -Force }
+Expand-Archive -Path $ft4222TempZip -DestinationPath $ft4222ExtractDir -Force
+
+foreach ($dllName in @("LibFT4222-64.dll", "ftd2xx.dll")) {
+    $srcDll = Join-Path $ft4222ExtractDir "ft4222\$dllName"
+    if (-not (Test-Path $srcDll)) {
+        throw "Expected FT4222 DLL not found in archive: $srcDll"
+    }
+    Copy-Item -Path $srcDll -Destination (Join-Path $publishDir $dllName) -Force
+    Write-Host "  Staged $dllName"
+}
+
+Remove-Item -Path $ft4222TempZip -Force -ErrorAction SilentlyContinue
+Remove-Item -Path $ft4222ExtractDir -Recurse -Force -ErrorAction SilentlyContinue
+
 # 4. Compile the Inno Setup Windows Installer + SHA-256 checksum
 if (-not $SkipInstaller) {
     $distDir = Join-Path $PSScriptRoot "dist"

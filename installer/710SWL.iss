@@ -49,6 +49,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#SourceDir}\710SWL.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\LibFT4222-64.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\ftd2xx.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\HELP.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion
