@@ -2,6 +2,12 @@
 
 All notable changes to **710 SWL** will be documented in this file.
 
+## [2.1.1] - 2026-12-22
+
+### Added
+- **Resizable Spectrum & Waterfall Heights:** Added horizontal drag-resize grips below the spectrum (`52–260 px`, default `92 px`) and waterfall (`36–240 px`, default `64 px`). Double-click either grip to reset to the default height.
+- **Persistent Layout & Decay:** `SpectrumHeight`, `WaterfallHeight`, and `SpectrumDecay` are now saved in `settings.json` and restored on startup.
+
 ## [2.1.0] - 2026-12-22
 
 ### Added

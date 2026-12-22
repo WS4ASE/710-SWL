@@ -51,6 +51,9 @@ namespace FT710Monitor
         public string LastIlgEdition { get; set; } = "";
         public bool AppAutoUpdate { get; set; } = true;
         public string SkippedAppVersion { get; set; } = "";
+        public double SpectrumHeight { get; set; } = 92.0;
+        public double WaterfallHeight { get; set; } = 64.0;
+        public int SpectrumDecay { get; set; } = 6;
     }
 
     public class FavoriteStation
@@ -533,6 +536,19 @@ namespace FT710Monitor
         private const int WaterfallWidth = Ft4222SpectrumService.SpectrumBins;
         private const int WaterfallHeight = 96;
         private static readonly int[] WaterfallLut = BuildWaterfallColorLut();
+
+        private const double DefaultSpectrumHeight = 92.0;
+        private const double MinSpectrumHeight = 52.0;
+        private const double MaxSpectrumHeight = 260.0;
+        private const double DefaultWaterfallHeight = 64.0;
+        private const double MinWaterfallHeight = 36.0;
+        private const double MaxWaterfallHeight = 240.0;
+        private double _spectrumHeight = DefaultSpectrumHeight;
+        private double _waterfallHeight = DefaultWaterfallHeight;
+        private bool _isDraggingSpectrumGrip = false;
+        private bool _isDraggingBottomGrip = false;
+        private Point _resizeDragStartScreen;
+        private double _resizeDragStartHeight;
 
         private const string IlgDownloadPageUrl = "https://www.ilgradio.com/Download/databases/A-B-database.html";
 
@@ -1599,6 +1615,15 @@ namespace FT710Monitor
                 IgnoreTimeCheck.IsChecked = settings.ShowAllHours;
                 if (AppAutoUpdateCheck != null)
                     AppAutoUpdateCheck.IsChecked = _appAutoUpdate;
+
+                _spectrumHeight = Math.Clamp(settings.SpectrumHeight > 0 ? settings.SpectrumHeight : DefaultSpectrumHeight, MinSpectrumHeight, MaxSpectrumHeight);
+                _waterfallHeight = Math.Clamp(settings.WaterfallHeight > 0 ? settings.WaterfallHeight : DefaultWaterfallHeight, MinWaterfallHeight, MaxWaterfallHeight);
+                if (SpectrumCanvas != null) SpectrumCanvas.Height = _spectrumHeight;
+                if (WaterfallImage != null) WaterfallImage.Height = _waterfallHeight;
+
+                _spectrumDecayLevel = Math.Clamp(settings.SpectrumDecay is >= 1 and <= 10 ? settings.SpectrumDecay : 6, 1, 10);
+                if (SpectrumDecaySlider != null) SpectrumDecaySlider.Value = _spectrumDecayLevel;
+                if (SpectrumDecayValueText != null) SpectrumDecayValueText.Text = _spectrumDecayLevel.ToString(CultureInfo.InvariantCulture);
             }
             catch
             {
@@ -1644,7 +1669,10 @@ namespace FT710Monitor
                     LastIlgModifiedUtc = _lastIlgModifiedUtc,
                     LastIlgEdition = _lastIlgEdition,
                     AppAutoUpdate = _appAutoUpdate,
-                    SkippedAppVersion = _skippedAppVersion
+                    SkippedAppVersion = _skippedAppVersion,
+                    SpectrumHeight = _spectrumHeight,
+                    WaterfallHeight = _waterfallHeight,
+                    SpectrumDecay = _spectrumDecayLevel
                 };
 
                 Directory.CreateDirectory(AppDataDir);
@@ -3606,7 +3634,108 @@ namespace FT710Monitor
         {
             if (WaterfallImage == null) return;
             bool hasLive = _liveSpectrumBins != null && (DateTime.UtcNow - _lastLiveSpectrumUtc).TotalSeconds < 2.5;
-            WaterfallImage.Visibility = (_showWaterfall && hasLive) ? Visibility.Visible : Visibility.Collapsed;
+            Visibility wfVis = (_showWaterfall && hasLive) ? Visibility.Visible : Visibility.Collapsed;
+            WaterfallImage.Visibility = wfVis;
+            if (SpectrumResizeGrip != null)
+                SpectrumResizeGrip.Visibility = wfVis;
+        }
+
+        private bool IsPointerOverResizeGrip() =>
+            (SpectrumResizeGrip != null && SpectrumResizeGrip.IsMouseOver) ||
+            (BottomResizeGrip != null && BottomResizeGrip.IsMouseOver) ||
+            _isDraggingSpectrumGrip ||
+            _isDraggingBottomGrip;
+
+        private void SpectrumResizeGrip_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (SpectrumCanvas == null) return;
+            e.Handled = true;
+            if (e.ClickCount == 2)
+            {
+                _spectrumHeight = DefaultSpectrumHeight;
+                SpectrumCanvas.Height = _spectrumHeight;
+                SaveSettings();
+                return;
+            }
+            _isDraggingSpectrumGrip = true;
+            _resizeDragStartScreen = PointToScreen(e.GetPosition(this));
+            _resizeDragStartHeight = SpectrumCanvas.Height;
+            SpectrumResizeGrip?.CaptureMouse();
+        }
+
+        private void SpectrumResizeGrip_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (!_isDraggingSpectrumGrip || SpectrumCanvas == null) return;
+            e.Handled = true;
+            Point currentScreen = PointToScreen(e.GetPosition(this));
+            double deltaY = currentScreen.Y - _resizeDragStartScreen.Y;
+            _spectrumHeight = Math.Clamp(_resizeDragStartHeight + deltaY, MinSpectrumHeight, MaxSpectrumHeight);
+            SpectrumCanvas.Height = _spectrumHeight;
+        }
+
+        private void SpectrumResizeGrip_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (!_isDraggingSpectrumGrip) return;
+            e.Handled = true;
+            _isDraggingSpectrumGrip = false;
+            SpectrumResizeGrip?.ReleaseMouseCapture();
+            SaveSettings();
+        }
+
+        private void BottomResizeGrip_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            bool waterfallVisible = WaterfallImage != null && WaterfallImage.Visibility == Visibility.Visible;
+            if (e.ClickCount == 2)
+            {
+                if (waterfallVisible && WaterfallImage != null)
+                {
+                    _waterfallHeight = DefaultWaterfallHeight;
+                    WaterfallImage.Height = _waterfallHeight;
+                }
+                else if (SpectrumCanvas != null)
+                {
+                    _spectrumHeight = DefaultSpectrumHeight;
+                    SpectrumCanvas.Height = _spectrumHeight;
+                }
+                SaveSettings();
+                return;
+            }
+
+            _isDraggingBottomGrip = true;
+            _resizeDragStartScreen = PointToScreen(e.GetPosition(this));
+            _resizeDragStartHeight = (waterfallVisible && WaterfallImage != null)
+                ? WaterfallImage.Height
+                : (SpectrumCanvas?.Height ?? DefaultSpectrumHeight);
+            BottomResizeGrip?.CaptureMouse();
+        }
+
+        private void BottomResizeGrip_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (!_isDraggingBottomGrip) return;
+            e.Handled = true;
+            Point currentScreen = PointToScreen(e.GetPosition(this));
+            double deltaY = currentScreen.Y - _resizeDragStartScreen.Y;
+            bool waterfallVisible = WaterfallImage != null && WaterfallImage.Visibility == Visibility.Visible;
+            if (waterfallVisible && WaterfallImage != null)
+            {
+                _waterfallHeight = Math.Clamp(_resizeDragStartHeight + deltaY, MinWaterfallHeight, MaxWaterfallHeight);
+                WaterfallImage.Height = _waterfallHeight;
+            }
+            else if (SpectrumCanvas != null)
+            {
+                _spectrumHeight = Math.Clamp(_resizeDragStartHeight + deltaY, MinSpectrumHeight, MaxSpectrumHeight);
+                SpectrumCanvas.Height = _spectrumHeight;
+            }
+        }
+
+        private void BottomResizeGrip_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (!_isDraggingBottomGrip) return;
+            e.Handled = true;
+            _isDraggingBottomGrip = false;
+            BottomResizeGrip?.ReleaseMouseCapture();
+            SaveSettings();
         }
 
         private void OnFt4222StatusChanged(bool isStreaming, string statusText)
@@ -3781,6 +3910,7 @@ namespace FT710Monitor
 
         private void SpectrumCanvas_MouseMove(object sender, MouseEventArgs e)
         {
+            if (IsPointerOverResizeGrip()) return;
             if (SpectrumCanvas == null || SpectrumCanvas.ActualWidth <= 10) return;
             Point pos = e.GetPosition(SpectrumCanvas);
             double hx = Math.Clamp(pos.X, 0, SpectrumCanvas.ActualWidth);
@@ -3808,6 +3938,7 @@ namespace FT710Monitor
 
         private void SpectrumCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
+            if (IsPointerOverResizeGrip()) return;
             if (SpectrumCanvas == null || SpectrumCanvas.ActualWidth <= 10) return;
             e.Handled = true;
             double x = Math.Clamp(e.GetPosition(SpectrumCanvas).X, 0, SpectrumCanvas.ActualWidth);

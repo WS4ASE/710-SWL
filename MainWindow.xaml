@@ -418,9 +418,25 @@
                     <StackPanel Orientation="Vertical">
                         <Canvas x:Name="SpectrumCanvas" Height="92" ClipToBounds="True" IsHitTestVisible="False"
                                 SizeChanged="SpectrumCanvas_SizeChanged"/>
+                        <Border x:Name="SpectrumResizeGrip" Height="5" Background="#121624" BorderBrush="#20263A" BorderThickness="0,1,0,1"
+                                Cursor="SizeNS" Visibility="Collapsed"
+                                ToolTip="Drag to resize spectrum height (double-click to reset)"
+                                MouseLeftButtonDown="SpectrumResizeGrip_MouseLeftButtonDown"
+                                MouseMove="SpectrumResizeGrip_MouseMove"
+                                MouseLeftButtonUp="SpectrumResizeGrip_MouseLeftButtonUp">
+                            <Border Width="38" Height="1" Background="#4C5A82" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
                         <Image x:Name="WaterfallImage" Height="64" Stretch="Fill"
                                RenderOptions.BitmapScalingMode="NearestNeighbor"
                                IsHitTestVisible="False" Visibility="Collapsed"/>
+                        <Border x:Name="BottomResizeGrip" Height="5" Background="#121624" BorderBrush="#20263A" BorderThickness="0,1,0,0"
+                                Cursor="SizeNS"
+                                ToolTip="Drag to resize waterfall height (or spectrum when waterfall is hidden); double-click to reset"
+                                MouseLeftButtonDown="BottomResizeGrip_MouseLeftButtonDown"
+                                MouseMove="BottomResizeGrip_MouseMove"
+                                MouseLeftButtonUp="BottomResizeGrip_MouseLeftButtonUp">
+                            <Border Width="38" Height="1" Background="#4C5A82" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
                     </StackPanel>
                 </Border>
             </Grid>
